@@ -284,6 +284,47 @@ button{font:inherit;cursor:pointer}
 .histtab .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.8rem;color:var(--muted)}
 .histtab .legend span{display:inline-flex;align-items:center;gap:6px}
 .histtab .legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+/* Interest rates tab */
+.rtab{--r-usd:#257de0;--r-eur:#f47230;--r-gbp:#00b894;--r-aud:#f2a600;--r-jpy:#ee7fac;--r-cny:#008a17;--r-cad:#6a4ce2;--r-hkd:#ec4647;--r-sgd:var(--ink)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .rtab{--r-usd:#338ced;--r-eur:#e76624;--r-gbp:#00a888;--r-aud:#d28e05;--r-jpy:#e24d8b;--r-cny:#0aac23;--r-cad:#9887ef;--r-hkd:#eb6263}}
+:root[data-theme="dark"] .rtab{--r-usd:#338ced;--r-eur:#e76624;--r-gbp:#00a888;--r-aud:#d28e05;--r-jpy:#e24d8b;--r-cny:#0aac23;--r-cad:#9887ef;--r-hkd:#eb6263}
+.rtab .r-sub{color:var(--muted);font-size:.88rem;margin:2px 0 12px;max-width:95ch}
+.rtab .r-bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+.rtab .r-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rtab .r-chips button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--sheet);color:var(--muted);border-radius:999px;padding:5px 11px;font:500 .82rem "Public Sans",sans-serif}
+.rtab .r-chips button i{width:16px;height:3px;border-radius:2px;background:var(--muted);opacity:.35}
+.rtab .r-chips button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+.rtab .r-chips button[aria-pressed="true"] i{opacity:1}
+.rtab .r-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rtab .r-seg button{border:0;background:transparent;color:var(--ink);padding:6px 12px;font:600 .8rem "Public Sans",sans-serif}
+.rtab .r-seg button+button{border-left:1px solid var(--line)}
+.rtab .r-seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+.rtab .r-chart{position:relative;height:460px}
+.rtab .r-key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.78rem;color:var(--muted);margin:8px 0 0}
+.rtab .r-key span{display:inline-flex;align-items:center;gap:6px}
+.rtab .r-key .o{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);display:inline-block}
+.rtab .r-key .f{background:var(--muted)}
+.rtab .r-foot{color:var(--muted);font-size:.76rem;margin:6px 0 0}
+.rtab .r-next{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px;margin:4px 0 16px}
+.rtab .r-card{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--sheet);border-left:4px solid var(--c)}
+.rtab .r-card b{font:600 1.15rem "Familjen Grotesk",sans-serif}
+.rtab .r-card .k{font-size:.74rem;color:var(--muted)}
+.rtab .r-card .n{font-size:.82rem;margin-top:3px}
+.rtab table{width:100%;border-collapse:collapse;font-size:.86rem}
+.rtab th{text-align:left;font-weight:600;color:var(--muted);font-size:.76rem;border-bottom:1px solid var(--line);padding:6px 8px}
+.rtab td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+.rtab td.num,.rtab th.num{text-align:right}
+.rtab tr.next td{background:var(--green-soft)}
+.rtab .cur{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.rtab .cur i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.rtab .up{color:var(--red);font-weight:600}.rtab .dn{color:var(--green);font-weight:600}.rtab .hold{color:var(--muted)}
+.rtab .r-tbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 8px}
+.rtab .r-tbar h2{font-size:1.15rem}
+.rtab .r-h{font-size:1.15rem;margin:18px 0 8px}
+.rtab .r-ntab td{white-space:nowrap}
+.rtab .r-ntab tr.soon td{background:var(--green-soft)}
+.rtab .r-more{margin-top:10px}
+@media (max-width:640px){.rtab .r-chart{height:360px}.rtab .hide-s{display:none}}
 </style>
 </head>
 <body>
@@ -291,7 +332,8 @@ button{font:inherit;cursor:pointer}
   <header class="top">
     <h1>Finance Monitor &amp; Calculator</h1>
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-view="ladder">Dip ladder</button>
+      <button role="tab" aria-selected="true" data-view="rates">Interest rates</button>
+      <button role="tab" aria-selected="false" data-view="ladder">Dip ladder</button>
       <button role="tab" aria-selected="false" data-view="short">Rally ladder</button>
       <button role="tab" aria-selected="false" data-view="inv">Inv Ratio</button>
       <button role="tab" aria-selected="false" data-view="gap">Index gap</button>
@@ -311,8 +353,41 @@ button{font:inherit;cursor:pointer}
     </div>
   </header>
 
+  <!-- INTEREST RATES -->
+  <main id="rates" class="rtab">
+    <section class="ledger">
+      <h2 class="lad-title">Policy interest rates</h2>
+      <p class="r-sub" id="r-sub">Loading data…</p>
+      <div class="r-bar">
+        <div class="r-chips" id="r-chips" role="group" aria-label="Currencies"></div>
+        <div class="r-seg" id="r-range" role="group" aria-label="Date range">
+          <button data-y="2" aria-pressed="false">2y</button><button data-y="5" aria-pressed="false">5y</button><button data-y="10" aria-pressed="true">10y</button><button data-y="0" aria-pressed="false">Since 2009</button>
+        </div>
+      </div>
+      <div class="r-chart"><canvas id="r-canvas" aria-label="Policy rates chart" role="img"></canvas></div>
+      <div class="r-key"><span><i class="o"></i>meeting, rate unchanged</span><span><i class="o f"></i>meeting, rate changed</span><span>SGD: thin line = daily SORA, bold = monthly average</span></div>
+      <p class="r-foot">Fed = upper bound of target range; ECB = deposit rate; HKD = HKMA Base Rate (Fed upper bound + 0.25, set the day after the Fed); CNY = 1Y LPR (monthly, 20th) from Aug 2019, benchmark rate before. MAS does not set a rate: SGD rows below are MAS policy statements on the S$NEER band. Meeting dates before 2026 are from records and may be off by a day.</p>
+      <h2 class="r-h">Next rate decision</h2>
+      <div style="overflow-x:auto"><table class="r-ntab">
+        <thead><tr><th>Next decision</th><th class="num">In</th><th>Currency</th><th class="hide-s">Rate</th><th class="num">Now</th><th>Last decision</th></tr></thead>
+        <tbody id="r-next"></tbody>
+      </table></div>
+    </section>
+    <section class="ledger">
+      <div class="r-tbar">
+        <h2>Rate decisions</h2>
+        <label class="status">Show <select id="r-cur"></select></label>
+      </div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Date</th><th>Currency</th><th>Decision</th><th class="num">Change</th><th class="num">Rate after</th><th class="hide-s">Note</th></tr></thead>
+        <tbody id="r-body"></tbody>
+      </table></div>
+      <button class="ghost r-more" id="r-more" type="button" hidden>Show all</button>
+    </section>
+  </main>
+
   <!-- DIP LADDER -->
-  <main id="ladder">
+  <main id="ladder" hidden>
     <section class="ledger">
       <h2 class="lad-title">Dip-buying ladder</h2>
       <p class="lad-intro">Starting when the price reaches <em>s</em>% of its peak, and every further <em>d</em>% after that, you add a tranche: I, then I×m, then I×m², and so on. Each tranche uses leverage L. The price bottoms at d<sub>min</sub> below the peak and then rebounds. The chart shows your total gain or loss at each rebound level.</p>
@@ -883,7 +958,7 @@ button{font:inherit;cursor:pointer}
 const $ = id => document.getElementById(id);
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected", x===b));
-  ["ladder","short","inv","gap","iratio","spx","ndx","energy","metal","agri"].forEach(v=>{ $(v).hidden = b.dataset.view!==v; });
+  ["rates","ladder","short","inv","gap","iratio","spx","ndx","energy","metal","agri"].forEach(v=>{ $(v).hidden = b.dataset.view!==v; });
 }));
 })();
 </script>
@@ -2870,5 +2945,245 @@ fetch("data/indices.json", { cache: "no-store" }).then(r => { if (!r.ok) throw n
 document.querySelectorAll(`.tabs button[data-view="${CFG.view}"]`).forEach(b => b.addEventListener("click", () => requestAnimationFrame(() => { if (redraw) redraw(); })));
 })();
 </script>
+<script>
+// Interest rates tab: reads data/rates.json (downloaded by scripts/update_rates.py) and data/rate_calendar.json.
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const DAY = 864e5;
+const CUR = [
+  {k:"USD", v:"--r-usd", def:true}, {k:"EUR", v:"--r-eur", def:true}, {k:"GBP", v:"--r-gbp", def:true},
+  {k:"AUD", v:"--r-aud", def:true}, {k:"JPY", v:"--r-jpy", def:true}, {k:"CNY", v:"--r-cny", def:true},
+  {k:"CAD", v:"--r-cad", def:false}, {k:"HKD", v:"--r-hkd", def:false}, {k:"SGD", v:"--r-sgd", def:true}
+];
+const SK = "finmon-rates-v1";
+let st = {sel: CUR.filter(c=>c.def).map(c=>c.k), years: 10, tcur: "all", all: false};
+try{ Object.assign(st, JSON.parse(localStorage.getItem(SK)||"{}")); }catch(e){}
+const save = () => { try{ localStorage.setItem(SK, JSON.stringify(st)); }catch(e){} };
+let R = null, CAL = null, chart = null, DEC = {};
+
+const ms = d => Date.parse(d + "T00:00:00Z");
+const iso = t => new Date(t).toISOString().slice(0,10);
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fd = t => { const d = new Date(t); return d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear(); };
+const pct = v => (Math.round(v*100)/100).toFixed(2) + "%";
+const css = v => getComputedStyle($("rates")).getPropertyValue(v).trim() || "#888";
+const todayMs = () => { const n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); };
+const name = k => (R && R.meta && R.meta[k] && R.meta[k].name) || k;
+
+function rateAt(steps, t){            // steps: [[ms, v], ...] sorted
+  let lo = 0, hi = steps.length - 1, ans = null;
+  while (lo <= hi){ const m = (lo+hi) >> 1; if (steps[m][0] <= t){ ans = steps[m][1]; lo = m+1; } else hi = m-1; }
+  return ans;
+}
+
+// Build one row per scheduled meeting (holds included) plus unscheduled changes.
+function decisions(k){
+  const today = todayMs();
+  if (k === "SGD"){
+    const rows = (CAL.mas.statements||[]).map(([d, txt]) => {
+      const t = ms(d), l = txt.toLowerCase();
+      const kind = l.startsWith("unchanged") ? "Hold" : (/increase|higher/.test(l) ? "Tighten" : (/reduc|cut|lower/.test(l) ? "Ease" : "Change"));
+      return {t, k, kind, chg:null, after: soraAt(t), note:"S$NEER band: " + txt, sora:true};
+    });
+    const next = CAL.mas.next ? {t: ms(CAL.mas.next), note: CAL.mas.next_note||""} : null;
+    return {rows, next};
+  }
+  const steps = (R.steps[k]||[]).map(([d,v]) => [ms(d), v]);
+  const meets = (CAL.meetings[k]||[]).map(ms).sort((a,b)=>a-b);
+  const rows = [], used = new Set();
+  meets.forEach((t, i) => {
+    if (t > today) return;
+    const nxt = meets[i+1] || Infinity;
+    const end = Math.min(t + 8*DAY, nxt - DAY);
+    const b = rateAt(steps, t - DAY), a = rateAt(steps, end);
+    if (a == null) return;
+    steps.forEach((s, j) => { if (s[0] >= t - DAY && s[0] <= end) used.add(j); });
+    const chg = b == null ? 0 : Math.round((a - b)*100);
+    rows.push({t, k, kind: chg > 0 ? "Hike" : chg < 0 ? "Cut" : "Hold", chg, after:a, note:""});
+  });
+  const first = meets.length ? meets[0] : Infinity;
+  steps.forEach((s, j) => {
+    if (j === 0 || used.has(j)) return;
+    const chg = Math.round((s[1] - steps[j-1][1])*100);
+    if (!chg) return;
+    rows.push({t:s[0], k, kind: chg > 0 ? "Hike" : "Cut", chg, after:s[1],
+      note: s[0] < first ? "before meeting records start" : "unscheduled (no meeting on file within 10 days before)"});
+  });
+  rows.sort((a,b)=>a.t-b.t);
+  const nt = meets.find(t => t > today);
+  return {rows, next: nt ? {t:nt, note:""} : null};
+}
+
+let SORA = [], SORAM = [];
+function soraAt(t){ return SORA.length ? rateAt(SORA, t) : null; }
+function buildSora(){
+  SORA = (R.sora||[]).map(([d,v]) => [ms(d), v]);
+  const by = new Map();
+  SORA.forEach(([t,v]) => { const d = new Date(t), key = d.getUTCFullYear()*12 + d.getUTCMonth(); const o = by.get(key) || {s:0,n:0}; o.s += v; o.n++; by.set(key, o); });
+  SORAM = [...by.entries()].sort((a,b)=>a[0]-b[0]).map(([key,o]) => [Date.UTC(Math.floor(key/12), key%12, 15), o.s/o.n]);
+}
+
+function rangeStart(){ const now = new Date(); return st.years ? Date.UTC(now.getUTCFullYear() - st.years, now.getUTCMonth(), now.getUTCDate()) : Date.UTC(2009,0,1); }
+
+function chips(){
+  $("r-chips").innerHTML = CUR.map(c => `<button type="button" data-k="${c.k}" aria-pressed="${st.sel.includes(c.k)}" title="${name(c.k)}"><i style="background:${css(c.v)}"></i>${c.k}</button>`).join("");
+  $("r-chips").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.k; st.sel = st.sel.includes(k) ? st.sel.filter(x=>x!==k) : CUR.map(c=>c.k).filter(x => x===k || st.sel.includes(x));
+    if (st.tcur !== "all" && !st.sel.includes(st.tcur)) st.tcur = "all";
+    save(); render();
+  }));
+  document.querySelectorAll("#r-range button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.y === st.years)));
+}
+
+const endLabels = {
+  id: "rEnd",
+  afterDatasetsDraw(c){
+    const items = c.$rEnd || []; if (!items.length) return;
+    const {ctx, chartArea:a, scales:{y}} = c;
+    const L = items.map(o => ({...o, py: y.getPixelForValue(o.v)})).sort((p,q)=>p.py-q.py);
+    const gap = 14;
+    for (let i = 1; i < L.length; i++) if (L[i].py - L[i-1].py < gap) L[i].py = L[i-1].py + gap;
+    for (let i = L.length - 1; i >= 0; i--){ const lim = (i === L.length-1 ? a.bottom + 6 : L[i+1].py - gap); if (L[i].py > lim) L[i].py = lim; }
+    ctx.save(); ctx.font = "600 11.5px 'Public Sans', sans-serif"; ctx.textBaseline = "middle";
+    L.forEach(o => {
+      ctx.strokeStyle = o.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.right + 4, o.py); ctx.lineTo(a.right + 14, o.py); ctx.stroke();
+      ctx.fillStyle = css("--ink"); ctx.fillText(o.lab, a.right + 18, o.py);
+    });
+    ctx.restore();
+  }
+};
+
+function render(){
+  if (!R || !CAL) return;
+  chips();
+  const t0 = rangeStart(), t1 = todayMs();
+  const ds = [], ends = [];
+  const surf = css("--sheet");
+  CUR.forEach(c => {
+    if (!st.sel.includes(c.k)) return;
+    const col = css(c.v);
+    if (c.k === "SGD"){
+      const daily = SORA.filter(p => p[0] >= t0).map(([x,y]) => ({x,y}));
+      ds.push({label:"SGD SORA daily", data:daily, borderColor:col + "55", borderWidth:1, pointRadius:0, tension:0, order:3, rKind:"daily"});
+      ds.push({label:"SGD SORA monthly average", data:SORAM.filter(p => p[0] >= t0).map(([x,y]) => ({x,y})), borderColor:col, borderWidth:2.2, pointRadius:0, tension:0, order:2, rKind:"line", rK:"SGD"});
+      if (SORA.length) ends.push({v: SORA[SORA.length-1][1], c: col, lab: "SGD SORA " + pct(SORA[SORA.length-1][1])});
+      return;
+    }
+    const steps = (R.steps[c.k]||[]).map(([d,v]) => [ms(d), v]); if (!steps.length) return;
+    const v0 = rateAt(steps, t0);
+    const pts = []; if (v0 != null) pts.push({x:t0, y:v0});
+    steps.forEach(([x,y]) => { if (x > t0) pts.push({x,y}); });
+    pts.push({x:t1, y:steps[steps.length-1][1]});
+    ds.push({label:name(c.k), data:pts, stepped:"before", borderColor:col, borderWidth:2, pointRadius:0, order:2, rKind:"line", rK:c.k});
+    const m = DEC[c.k].rows.filter(r => r.t >= t0 && !r.note);
+    ds.push({label:c.k + " decisions", type:"scatter", data:m.map(r => ({x:r.t, y:r.after, r})), showLine:false,
+      pointRadius:3.6, pointHoverRadius:6, pointBorderWidth:1.6, borderColor:col,
+      pointBackgroundColor:m.map(r => r.chg ? col : surf), order:1, rKind:"dots"});
+    ends.push({v: steps[steps.length-1][1], c: col, lab: c.k + " " + pct(steps[steps.length-1][1])});
+  });
+  const yr0 = new Date(t0).getUTCFullYear() + 1, yr1 = new Date(t1).getUTCFullYear();
+  const yearTicks = []; for (let y = yr0; y <= yr1; y++) yearTicks.push(Date.UTC(y,0,1));
+  const step = (yr1 - yr0) > 8 ? 2 : 1;
+  const ink = css("--ink"), muted = css("--muted"), line = css("--line");
+  if (chart){ chart.destroy(); chart = null; }
+  chart = new Chart($("r-canvas"), {
+    type: "line", data: {datasets: ds}, plugins: [endLabels],
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:false, parsing:false, normalized:true,
+      layout:{padding:{right:118, top:6}},
+      interaction:{mode:"nearest", intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          filter: it => it.dataset.rKind === "dots" || it.dataset.rKind === "line",
+          callbacks:{
+            title: its => its.length ? fd(its[0].parsed.x) : "",
+            label: it => {
+              const r = it.raw.r;
+              if (r) return `${r.k}: ${r.kind}${r.chg ? " " + (r.chg>0?"+":"−") + Math.abs(r.chg) + " bp" : ""} → ${pct(r.after)}`;
+              return `${it.dataset.rK || it.dataset.label}: ${pct(it.parsed.y)}`;
+            }
+          }
+        }
+      },
+      scales:{
+        x:{type:"linear", min:t0, max:t1, grid:{color:line+"88"}, border:{color:line},
+           afterBuildTicks: a => { a.ticks = yearTicks.filter((t,i) => (new Date(t).getUTCFullYear() % step) === 0).map(v => ({value:v})); },
+           ticks:{color:muted, callback: v => new Date(v).getUTCFullYear(), maxRotation:0, autoSkip:false}},
+        y:{suggestedMin:-0.5, grace:"5%", grid:{color:line+"88"}, border:{display:false},
+           ticks:{color:muted, stepSize:1, callback: v => v + "%"},
+           title:{display:true, text:"Policy rate (%)", color:muted}}
+      }
+    }
+  });
+  chart.$rEnd = ends; chart.draw();
+  const latest = st.sel.filter(k => k !== "SGD" && R.steps[k]).length;
+  $("r-sub").textContent = `Policy rates with every decision marked${st.sel.includes("SGD") ? " + Singapore SORA" : ""}, ${fd(t0).replace(/^\d+ /,"")} to ${fd(t1)}. Data downloaded ${R.generated ? fd(Date.parse(R.generated)) : "—"}; hover a dot for the decision.`;
+  nextCards(); table();
+}
+
+function chgTxt(r){
+  if (r.sora) return `<span class="${r.kind==="Hold"?"hold":r.kind==="Tighten"?"up":"dn"}">${r.kind}</span>`;
+  if (!r.chg) return `<span class="hold">Hold</span>`;
+  return `<span class="${r.chg>0?"up":"dn"}">${r.chg>0?"▲ Hike":"▼ Cut"}</span>`;
+}
+
+function nextCards(){
+  const t1 = todayMs();
+  const rows = CUR.map(c => {
+    const D = DEC[c.k], last = D.rows.filter(r => r.t <= t1).slice(-1)[0];
+    let now;
+    if (c.k === "SGD") now = SORA.length ? "SORA " + pct(SORA[SORA.length-1][1]) : "—";
+    else { const s = R.steps[c.k]; now = s && s.length ? pct(s[s.length-1][1]) : "—"; }
+    const lastTxt = !last ? "—" : fd(last.t) + " · " + (last.sora ? last.kind : last.chg ? (last.chg>0?"▲ +":"▼ −") + Math.abs(last.chg) + " bp" : "hold");
+    return {c, now, lastTxt, next: D.next ? D.next.t : null, nn: D.next ? D.next.note : ""};
+  }).sort((a,b) => (a.next ?? Infinity) - (b.next ?? Infinity));
+  $("r-next").innerHTML = rows.map(o => {
+    const days = o.next != null ? Math.round((o.next - t1)/DAY) : null;
+    return `<tr${days!=null && days<=7 ? ' class="soon"' : ""}><td><b>${o.next!=null ? fd(o.next) : "not on file"}</b>${o.c.k==="SGD" ? ' <span class="status">(no later than)</span>' : ""}</td>
+      <td class="num">${days!=null ? days + " day" + (days===1?"":"s") : "—"}</td>
+      <td><span class="cur" style="--c:${css(o.c.v)}"><i></i>${o.c.k}</span></td>
+      <td class="hide-s">${name(o.c.k).replace(/^\w+ /,"").replace(/[()]/g,"")}</td>
+      <td class="num">${o.now}</td><td>${o.lastTxt}</td></tr>`;
+  }).join("");
+}
+
+function table(){
+  const sel = $("r-cur");
+  const opts = [["all","All selected"]].concat(CUR.filter(c => st.sel.includes(c.k)).map(c => [c.k, name(c.k)]));
+  sel.innerHTML = opts.map(([v,l]) => `<option value="${v}"${v===st.tcur?" selected":""}>${l}</option>`).join("");
+  const t0 = rangeStart();
+  const keys = st.tcur === "all" ? st.sel : [st.tcur];
+  let rows = [];
+  keys.forEach(k => { const D = DEC[k]; if (!D) return;
+    if (D.next) rows.push({t:D.next.t, k, next:true, note:D.next.note});
+    D.rows.forEach(r => { if (r.t >= t0) rows.push(r); });
+  });
+  rows.sort((a,b) => (b.next?1:0) - (a.next?1:0) || (a.next && b.next ? a.t - b.t : b.t - a.t));
+  const lim = st.all ? rows.length : 60;
+  $("r-more").hidden = rows.length <= 60; $("r-more").textContent = st.all ? "Show fewer" : `Show all ${rows.length} rows`;
+  const col = k => css(CUR.find(c=>c.k===k).v);
+  $("r-body").innerHTML = rows.slice(0, lim).map(r => r.next
+    ? `<tr class="next"><td>${fd(r.t)}</td><td><span class="cur" style="--c:${col(r.k)}"><i></i>${r.k}</span></td><td><b>Next decision</b></td><td class="num">—</td><td class="num">—</td><td class="hide-s">${r.note||""}</td></tr>`
+    : `<tr><td>${fd(r.t)}</td><td><span class="cur" style="--c:${col(r.k)}"><i></i>${r.k}</span></td><td>${chgTxt(r)}</td>
+       <td class="num">${r.sora ? "—" : r.chg ? (r.chg>0?"+":"−") + Math.abs(r.chg) + " bp" : "0"}</td>
+       <td class="num">${r.after==null ? "—" : (r.sora ? "SORA " : "") + pct(r.after)}</td><td class="hide-s">${r.note||""}</td></tr>`).join("")
+    || `<tr><td colspan="6" class="hold">Pick a currency above.</td></tr>`;
+}
+
+$("r-cur").addEventListener("change", e => { st.tcur = e.target.value; save(); table(); });
+$("r-more").addEventListener("click", () => { st.all = !st.all; table(); });
+document.querySelectorAll("#r-range button").forEach(b => b.addEventListener("click", () => { st.years = +b.dataset.y; save(); render(); }));
+document.querySelectorAll('.tabs button[data-view="rates"]').forEach(b => b.addEventListener("click", () => requestAnimationFrame(render)));
+if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render());
+
+const bust = "?t=" + Date.now();
+Promise.all([fetch("data/rates.json" + bust).then(r => r.json()), fetch("data/rate_calendar.json" + bust).then(r => r.json())])
+  .then(([r, c]) => { R = r; CAL = c; buildSora(); CUR.forEach(x => { DEC[x.k] = decisions(x.k); }); render(); })
+  .catch(e => { $("r-sub").textContent = "Could not load the rate data (" + e.message + ")."; });
+})();
+</script>
+
 </body>
 </html>

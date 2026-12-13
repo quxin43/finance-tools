@@ -239,26 +239,39 @@ def cad():
 
 
 def jpy(prev):
-    """Seed + any newer decision found in the BoJ's latest policy statement."""
+    """Seed + the newest decision found in the BoJ's "Monetary Policy Releases" list for this year (or last year)."""
     steps = to_steps(SEED["JPY"] + (prev or []))
     note = "seed"
     try:
-        html = get("https://www.boj.or.jp/en/mopo/mpmdeci/index.htm").decode("utf-8", "replace")
-        links = sorted(set(re.findall(r'mpr_(\d{4})/k(\d{6})a\.pdf', html)), key=lambda t: t[1])
-        note = f"BoJ index read, {len(links)} statement links found"
-        if links:
-            y, ymd = links[-1]
+        yr = date.today().year
+        links = []
+        for y in (yr, yr - 1):
+            try:
+                html = get(f"https://www.boj.or.jp/en/mopo/mpmdeci/mpr_{y}/index.htm").decode("utf-8", "replace")
+            except Exception:  # noqa: BLE001
+                continue
+            links += [(y, m) for m in set(re.findall(r'k(\d{6})a\.pdf', html))]
+            if links:
+                break
+        note = f"BoJ releases page read, {len(links)} PDF links found"
+        tried = 0
+        for y, ymd in sorted(links, key=lambda t: t[1], reverse=True):
+            if tried >= 6:
+                break
+            tried += 1
+            text = pdf_text(get(f"https://www.boj.or.jp/en/mopo/mpmdeci/mpr_{y}/k{ymd}a.pdf"))
+            m = re.search(r"at around\s+([0-9.]+)\s*percent", text)
+            if not m or "Monetary Policy Meeting" not in text:
+                continue           # not a policy statement (e.g. an operations timetable)
             d = f"20{ymd[:2]}-{ymd[2:4]}-{ymd[4:6]}"
-            pdf = get(f"https://www.boj.or.jp/en/mopo/mpmdeci/mpr_{y}/k{ymd}a.pdf")
-            text = pdf_text(pdf)
-            m = re.search(r"at around\s+([0-9.]+)\s+percent", text)
-            if m:
-                rate = float(m.group(1))
-                if d > steps[-1][0] and abs(rate - steps[-1][1]) > 1e-9:
-                    steps.append([d, rate])
-                note = f"read BoJ statement {d}: {rate}%"
-            else:
-                note = f"BoJ statement {d}: rate not found in text"
+            rate = float(m.group(1))
+            if d > steps[-1][0] and abs(rate - steps[-1][1]) > 1e-9:
+                steps.append([d, rate])
+            note = f"read BoJ statement {d}: {rate}%"
+            break
+        else:
+            if links:
+                note += "; no policy statement with a rate in the newest PDFs"
     except Exception as e:  # noqa: BLE001
         note = f"BoJ page not read ({e.__class__.__name__}: {e}); kept saved values"
     return to_steps(steps), note

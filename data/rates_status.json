@@ -1,0 +1,14 @@
+{
+ "generated": "2026-12-13T08:59:32+00:00",
+ "status": {
+  "USD": "FAILED (TimeoutError: The read operation timed out); kept 0 saved points",
+  "EUR": "ok: 64 rate changes, latest 2.5% from 2026-09-16",
+  "GBP": "ok: 260 rate changes, latest 4.0% from 2026-11-05",
+  "AUD": "FAILED (RuntimeError: FIRMMCRTD column not found in RBA F1.1); kept 0 saved points",
+  "CAD": "ok: 35 rate changes, latest 2.75% from 2026-12-10",
+  "JPY": "seed",
+  "CNY": "LPR page not read (AttributeError: 'NoneType' object has no attribute 'get'); kept saved values",
+  "HKD": "derived from USD: 0 points",
+  "SGD": "FAILED (RuntimeError: https://eservices.mas.gov.sg/api/action/datastore/search.jso: JSONDecodeError: Expecting value: line 1 column 1 (char 0)); kept 0 saved values"
+ }
+}

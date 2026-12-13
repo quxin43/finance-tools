@@ -179,8 +179,56 @@ def boc():
         if "key-interest-rate" in url:
             for m in re.finditer(r"Wednesday,\s+" + MON_RE + r"\s+(\d{1,2}),\s+(20\d\d)", t):
                 out.add(D(m.group(3), mon(m.group(1)), m.group(2)))
+    if not out:
+        try:
+            out |= boc_wp()
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"wp-json: {str(e)[:120]}")
     if not out and errs:
         raise RuntimeError("; ".join(errs))
+    return out
+
+
+def boc_wp():
+    """Bank of Canada's WordPress data feed: the yearly "schedule for policy interest rate announcements" press
+    releases list every date as "Wednesday, January 27"; the year comes from the release title."""
+    import urllib.parse
+    out, seen = set(), 0
+    for q in ("schedule policy interest rate announcements", "publishes schedule interest rate announcements"):
+        for kind in ("posts", "pages", "search"):
+            url = (f"https://www.bankofcanada.ca/wp-json/wp/v2/{kind}?search={urllib.parse.quote(q)}&per_page=20"
+                   + ("" if kind == "search" else "&_fields=title,content,date,link"))
+            try:
+                items = json.loads(get(url))
+            except Exception:  # noqa: BLE001
+                continue
+            for it in items if isinstance(items, list) else []:
+                seen += 1
+                title = it.get("title", "")
+                title = title.get("rendered", "") if isinstance(title, dict) else str(title)
+                if kind == "search":       # search results have no content: fetch the item itself
+                    try:
+                        it = json.loads(get(it["_links"]["self"][0]["href"]))
+                    except Exception:  # noqa: BLE001
+                        continue
+                body = it.get("content", {})
+                body = text_of(body.get("rendered", "") if isinstance(body, dict) else str(body))
+                ys = re.findall(r"\b(20\d\d)\b", htmllib.unescape(title))
+                if "schedule" not in title.lower() or not ys:
+                    continue
+                y = int(ys[0])
+                # each date takes the year named in the sentence that introduces its list
+                for m in re.finditer(r"Wednesday,\s+" + MON_RE + r"\s+(\d{1,2})(?:,\s+(20\d\d))?", body):
+                    back = body[max(0, m.start() - 400):m.start()]
+                    j = back.lower().rfind("interest rate announcement")
+                    if j < 0 or re.search(r"(?i)survey|report|review", back[j:].split("\n", 1)[-1] if "\n" in back[j:] else ""):
+                        continue
+                    yrs = re.findall(r"\b(20\d\d)\b", back[j:]) or [str(y)]
+                    out.add(D(m.group(3) or yrs[-1], mon(m.group(1)), m.group(2)))
+            if out:
+                return out
+    if not out:
+        raise RuntimeError(f"no schedule found in {seen} feed items")
     return out
 
 

@@ -43,6 +43,8 @@ jobs:
       # Policy rates and SORA for the Interest rates tab; a failure here never stops the other data or the site
       - name: Download interest rates
         continue-on-error: true
+        env:
+          MAS_API_KEY: ${{ secrets.MAS_API_KEY }}   # SORA from the MAS API portal (free key); optional
         run: python scripts/update_rates.py
 
       - name: Save data to the repository

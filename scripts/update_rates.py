@@ -20,6 +20,7 @@ Sources
   SGD  SORA, daily                      MAS statistics API
 """
 import csv
+import os
 import io
 import json
 import re
@@ -102,7 +103,7 @@ def to_steps(points):
 # ---------------- sources ----------------
 
 def fred(series):
-    raw = get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}").decode("utf-8", "replace")
+    raw = get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}", timeout=120).decode("utf-8", "replace")
     rows = list(csv.reader(io.StringIO(raw)))
     pts = []
     for r in rows[1:]:
@@ -111,13 +112,37 @@ def fred(series):
     return pts
 
 
+def nyfed():
+    """Daily target range from the New York Fed (effective fed funds rate records carry the target range)."""
+    end = date.today().isoformat()
+    js = json.loads(get("https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json?"
+                        f"startDate=2000-01-01&endDate={end}", timeout=120))
+    pts = []
+    for r in js.get("refRates", []):
+        hi = num(r.get("targetRateTo")) if r.get("targetRateTo") is not None else None
+        if r.get("effectiveDate") and hi is not None:
+            pts.append([r["effectiveDate"], hi])
+    if not pts:
+        raise RuntimeError("no target range in New York Fed data")
+    return pts
+
+
 def usd():
-    pts = fred("DFEDTARU")
+    errs = []
     try:
-        old = [p for p in fred("DFEDTAR") if p[0] < "2008-12-16"]
-    except Exception:  # noqa: BLE001
-        old = []
-    return to_steps(old + pts)
+        pts = fred("DFEDTARU")
+        try:
+            old = [p for p in fred("DFEDTAR") if p[0] < "2008-12-16"]
+        except Exception:  # noqa: BLE001
+            old = []
+        return to_steps(old + pts)
+    except Exception as e:  # noqa: BLE001
+        errs.append(f"FRED {e.__class__.__name__}")
+    try:
+        return to_steps(nyfed())
+    except Exception as e:  # noqa: BLE001
+        errs.append(f"NY Fed {e.__class__.__name__}: {e}")
+    raise RuntimeError("; ".join(errs))
 
 
 def eur():
@@ -146,17 +171,23 @@ def gbp():
 
 
 def aud():
+    try:
+        return aud_page()
+    except Exception as e:  # noqa: BLE001
+        first = f"cash-rate page: {e.__class__.__name__}: {e}"
     raw = get("https://www.rba.gov.au/statistics/tables/csv/f1.1-data.csv").decode("utf-8-sig", "replace")
     rows = list(csv.reader(io.StringIO(raw)))
     col = None
-    for r in rows:
-        if r and r[0].strip().lower() == "series id":
-            for i, c in enumerate(r):
-                if c.strip() == "FIRMMCRTD":
-                    col = i
+    for r in rows[:15]:
+        for i, c in enumerate(r):
+            cl = c.strip().lower()
+            if c.strip() in ("FIRMMCRTD", "FIRMMCRT") or cl == "cash rate target":
+                col = i
+        if col is not None:
             break
     if col is None:
-        raise RuntimeError("FIRMMCRTD column not found in RBA F1.1")
+        raise RuntimeError(first + "; F1.1: cash rate column not found; first rows: "
+                           + " | ".join(",".join(r[:4]) for r in rows[:6])[:300])
     pts = []
     for r in rows:
         if len(r) > col:
@@ -168,6 +199,25 @@ def aud():
                     d = None
             if d:
                 pts.append([d, num(r[col])])
+    return to_steps(pts)
+
+
+def aud_page():
+    """RBA's cash rate target page: a table of every change since 1990 (effective date, change, new rate)."""
+    html = get("https://www.rba.gov.au/statistics/cash-rate/").decode("utf-8", "replace")
+    pts = []
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S):
+        cells = [re.sub(r"<[^>]+>|&nbsp;", " ", c).strip() for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, re.S)]
+        if len(cells) >= 3:
+            try:
+                d = datetime.strptime(cells[0], "%d %b %Y").date().isoformat()
+            except ValueError:
+                continue
+            v = num(cells[-1].split()[0]) if cells[-1] else None
+            if v is not None:
+                pts.append([d, v])
+    if len(pts) < 20:
+        raise RuntimeError(f"only {len(pts)} rows read")
     return to_steps(pts)
 
 
@@ -217,8 +267,15 @@ def cny(prev):
         end = date.today().isoformat()
         url = ("https://www.chinamoney.com.cn/ags/ms/cm-u-bk-currency/LprHis?lang=EN&strStartDate=2019-08-20"
                f"&strEndDate={end}")
-        js = json.loads(get(url, data=b"", headers={"Referer": "https://www.chinamoney.com.cn/english/bmklpr/"}))
-        recs = js.get("records") or js.get("data", {}).get("records") or []
+        raw = get(url, data=b"", headers={"Referer": "https://www.chinamoney.com.cn/english/bmklpr/",
+                                          "X-Requested-With": "XMLHttpRequest"})
+        try:
+            js = json.loads(raw)
+        except ValueError:
+            raise RuntimeError("not JSON: " + raw[:150].decode("utf-8", "replace"))
+        recs = (js or {}).get("records") or ((js or {}).get("data") or {}).get("records") or []
+        if not recs:
+            raise RuntimeError("no records; reply starts: " + json.dumps(js)[:250])
         pts = []
         for rec in recs:
             d = None
@@ -237,7 +294,22 @@ def cny(prev):
         else:
             note = "LPR page read but no fixings found; kept saved values. Keys: " + ",".join(list(recs[0].keys())[:8]) if recs else "LPR page returned no records"
     except Exception as e:  # noqa: BLE001
-        note = f"LPR page not read ({e.__class__.__name__}: {e}); kept saved values"
+        note = f"LPR history not read ({e.__class__.__name__}: {str(e)[:300]})"
+        try:  # the latest fixing alone
+            js = json.loads(get("https://www.chinamoney.com.cn/r/cms/www/chinamoney/data/currency/bk-lpr.json",
+                                headers={"Referer": "https://www.chinamoney.com.cn/english/bmklpr/"}))
+            d = str(((js.get("data") or {}).get("showDateCN") or ""))[:10]
+            v1 = None
+            for rec in js.get("records") or []:
+                if str(rec.get("termCode", "")).upper() == "1Y":
+                    v1 = num(rec.get("shibor") or rec.get("lpr") or rec.get("rate"))
+            if re.match(r"\d{4}-\d{2}-\d{2}$", d) and v1 is not None:
+                steps = to_steps(steps + [[d, v1]])
+                note += f"; latest fixing read: {v1}% on {d}"
+            else:
+                note += "; latest file: " + json.dumps(js)[:250]
+        except Exception as e2:  # noqa: BLE001
+            note += f"; latest fixing not read ({e2.__class__.__name__}: {str(e2)[:150]}); kept saved values"
     return steps, note
 
 
@@ -252,9 +324,51 @@ def hkd(usd_steps):
     return to_steps(out)
 
 
+def find_records(js):
+    """Return the first list of dicts found in a JSON reply."""
+    if isinstance(js, list) and js and isinstance(js[0], dict):
+        return js
+    if isinstance(js, dict):
+        for v in js.values():
+            r = find_records(v)
+            if r:
+                return r
+    return []
+
+
+def sgd_gateway(key):
+    base = ("https://eservices.mas.gov.sg/apimg-gw/server/monthly_statistical_bulletin_non610mssql/"
+            "domestic_interest_rates_daily/views/domestic_interest_rates_daily")
+    pts = {}
+    shape = ""
+    for q in ("?limit=10000&offset=0", "?pageSize=10000", ""):
+        raw = get(base + q, headers={"KeyId": key, "Accept": "application/json"}, timeout=120)
+        js = json.loads(raw)
+        recs = find_records(js)
+        shape = json.dumps(js)[:300]
+        for rec in recs:
+            low = {k.lower(): v for k, v in rec.items()}
+            d = next((str(v)[:10] for k, v in low.items() if ("end_of_day" in k or k in ("date", "value_date", "end_of_period"))
+                      and re.match(r"\d{4}-\d{2}-\d{2}", str(v))), None)
+            v = next((num(v) for k, v in low.items() if k in ("sora", "sora_overnight", "sora_rate")), None)
+            if d and v is not None:
+                pts[d] = v
+        if pts:
+            return sorted([[d, v] for d, v in pts.items()])
+    raise RuntimeError("MAS gateway reply had no SORA records; starts: " + shape)
+
+
 def sgd():
-    """Daily SORA from the MAS statistics API (tries the current and older endpoints)."""
+    """Daily SORA from MAS: the API gateway with a free key (secret MAS_API_KEY), else the old keyless API."""
     tried = []
+    key = os.environ.get("MAS_API_KEY", "").strip()
+    if key:
+        try:
+            return sgd_gateway(key)
+        except Exception as e:  # noqa: BLE001
+            tried.append(f"gateway: {e.__class__.__name__}: {str(e)[:300]}")
+    else:
+        tried.append("no MAS_API_KEY secret set")
     for url in (
         "https://eservices.mas.gov.sg/api/action/datastore/search.json?resource_id=9a0bf149-308c-4bd2-832d-76c8e6cb47ed"
         "&limit=1000&fields=end_of_day,sora&sort=end_of_day%20desc&offset={off}",

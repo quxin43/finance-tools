@@ -1,5 +1,5 @@
 {
-"note": "Scheduled decision (announcement) dates. Maintained by hand: add the next year's dates once each bank publishes them. Dates before 2026 are from records and may be off by a day; the rate changes themselves come from the downloaded data.",
+"note": "Scheduled decision (announcement) dates. Updated by scripts/update_calendar.py on every data run; dates before 2026 are from records and may be off by a day.",
 "updated": "2026-12-13",
 "meetings": {
 "USD": [
@@ -951,6 +951,11 @@
 ]
 ],
 "next": "2027-01-29",
-"next_note": "MAS releases its next statement no later than 29 Jan 2027"
-}
+"next_note": "MAS releases its next statement no later than 29 Jan 2027",
+"next_nlt": true
+},
+"skip": [
+"USD:2027-10-27"
+],
+"skip_note": "Dates the reader must not add, as CUR:YYYY-MM-DD (e.g. the Fed's Oct 2027 strategy-only meeting)"
 }

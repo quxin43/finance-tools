@@ -2986,7 +2986,7 @@ function decisions(k){
       const kind = l.startsWith("unchanged") ? "Hold" : (/increase|higher/.test(l) ? "Tighten" : (/reduc|cut|lower/.test(l) ? "Ease" : "Change"));
       return {t, k, kind, chg:null, after: soraAt(t), note:"S$NEER band: " + txt, sora:true};
     });
-    const next = CAL.mas.next ? {t: ms(CAL.mas.next), note: CAL.mas.next_note||""} : null;
+    const next = CAL.mas.next && ms(CAL.mas.next) > today ? {t: ms(CAL.mas.next), note: CAL.mas.next_note||""} : null;
     return {rows, next};
   }
   const steps = (R.steps[k]||[]).map(([d,v]) => [ms(d), v]);
@@ -3141,7 +3141,7 @@ function nextCards(){
   }).sort((a,b) => (a.next ?? Infinity) - (b.next ?? Infinity));
   $("r-next").innerHTML = rows.map(o => {
     const days = o.next != null ? Math.round((o.next - t1)/DAY) : null;
-    return `<tr${days!=null && days<=7 ? ' class="soon"' : ""}><td><b>${o.next!=null ? fd(o.next) : "not on file"}</b>${o.c.k==="SGD" ? ' <span class="status">(no later than)</span>' : ""}</td>
+    return `<tr${days!=null && days<=7 ? ' class="soon"' : ""}><td><b>${o.next!=null ? fd(o.next) : "not on file"}</b>${o.c.k==="SGD" && o.next!=null && CAL.mas.next_nlt !== false ? ' <span class="status">(no later than)</span>' : ""}</td>
       <td class="num">${days!=null ? days + " day" + (days===1?"":"s") : "—"}</td>
       <td><span class="cur" style="--c:${css(o.c.v)}"><i></i>${o.c.k}</span></td>
       <td class="hide-s">${name(o.c.k).replace(/^\w+ /,"").replace(/[()]/g,"")}</td>

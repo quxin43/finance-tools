@@ -470,6 +470,13 @@ def main():
     STATUS.write_text(json.dumps({"generated": out["generated"], "status": status}, indent=1))
     for k, v in status.items():
         print(f"{k}: {v}")
+    # Meeting calendar (data/rate_calendar.json): its own script; a failure here never affects the rates
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import update_calendar
+        update_calendar.main()
+    except Exception as e:  # noqa: BLE001
+        print(f"calendar update failed: {e.__class__.__name__}: {e}")
 
 
 if __name__ == "__main__":

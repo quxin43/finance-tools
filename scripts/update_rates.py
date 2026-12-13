@@ -170,18 +170,30 @@ def gbp():
     return to_steps(pts)
 
 
+AUD_NOTE = []
+
+
 def aud():
+    """Cash rate target: RBA's cash-rate page (every change since 1990), else the daily table F1."""
     try:
-        return aud_page()
+        s = aud_page()
+        AUD_NOTE.append("from RBA cash-rate page")
+        return s
     except Exception as e:  # noqa: BLE001
-        first = f"cash-rate page: {e.__class__.__name__}: {e}"
-    raw = get("https://www.rba.gov.au/statistics/tables/csv/f1.1-data.csv").decode("utf-8-sig", "replace")
+        first = f"cash-rate page: {e.__class__.__name__}: {str(e)[:150]}"
+        AUD_NOTE.append(first)
+    s = aud_table("f1-data.csv", first)   # F1 = daily money-market rates; F1.1 is monthly averages
+    AUD_NOTE.append("used daily table F1")
+    return s
+
+
+def aud_table(name, first):
+    raw = get("https://www.rba.gov.au/statistics/tables/csv/" + name).decode("utf-8-sig", "replace")
     rows = list(csv.reader(io.StringIO(raw)))
     col = None
     for r in rows[:15]:
         for i, c in enumerate(r):
-            cl = c.strip().lower()
-            if c.strip() in ("FIRMMCRTD", "FIRMMCRT") or cl == "cash rate target":
+            if c.strip() == "FIRMMCRTD":
                 col = i
         if col is not None:
             break
@@ -232,7 +244,8 @@ def jpy(prev):
     note = "seed"
     try:
         html = get("https://www.boj.or.jp/en/mopo/mpmdeci/index.htm").decode("utf-8", "replace")
-        links = sorted(set(re.findall(r'/en/mopo/mpmdeci/mpr_(\d{4})/k(\d{6})a\.pdf', html)), key=lambda t: t[1])
+        links = sorted(set(re.findall(r'mpr_(\d{4})/k(\d{6})a\.pdf', html)), key=lambda t: t[1])
+        note = f"BoJ index read, {len(links)} statement links found"
         if links:
             y, ymd = links[-1]
             d = f"20{ymd[:2]}-{ymd[2:4]}-{ymd[4:6]}"
@@ -411,12 +424,15 @@ def main():
         except Exception:  # noqa: BLE001
             prev = {}
     psteps = prev.get("steps", {})
+    if prev.get("v", 1) < 2:       # v1 saved monthly AUD averages by mistake: start AUD again
+        psteps.pop("AUD", None)
     steps = {}
     for k, fn in (("USD", usd), ("EUR", eur), ("GBP", gbp), ("AUD", aud), ("CAD", cad)):
         try:
             s = fn()
             steps[k] = merge_steps(psteps.get(k), s)
-            status[k] = f"ok: {len(s)} rate changes, latest {s[-1][1]}% from {s[-1][0]}"
+            status[k] = f"ok: {len(s)} rate changes, latest {s[-1][1]}% from {s[-1][0]}" + (
+                f" ({'; '.join(AUD_NOTE)})" if k == "AUD" else "")
         except Exception as e:  # noqa: BLE001
             steps[k] = psteps.get(k, [])
             status[k] = f"FAILED ({e.__class__.__name__}: {str(e)[:200]}); kept {len(steps[k])} saved points"
@@ -435,7 +451,7 @@ def main():
         sora = prev.get("sora", [])
         status["SGD"] = f"FAILED ({e.__class__.__name__}: {str(e)[:300]}); kept {len(sora)} saved values"
 
-    out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "meta": META,
+    out = {"v": 2, "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "meta": META,
            "steps": steps, "sora": sora}
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     STATUS.write_text(json.dumps({"generated": out["generated"], "status": status}, indent=1))

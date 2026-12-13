@@ -197,7 +197,15 @@
 "2027-07-22",
 "2027-09-09",
 "2027-10-28",
-"2027-12-16"
+"2027-12-16",
+"2028-02-03",
+"2028-03-23",
+"2028-05-04",
+"2028-06-08",
+"2028-07-20",
+"2028-09-07",
+"2028-10-12",
+"2028-12-07"
 ],
 "GBP": [
 "2016-01-14",
@@ -520,7 +528,7 @@
 "2027-05-04",
 "2027-06-22",
 "2027-08-10",
-"2027-09-21",
+"2027-09-28",
 "2027-11-02",
 "2027-12-14"
 ],
@@ -957,5 +965,17 @@
 "skip": [
 "USD:2027-10-27"
 ],
-"skip_note": "Dates the reader must not add, as CUR:YYYY-MM-DD (e.g. the Fed's Oct 2027 strategy-only meeting)"
+"skip_note": "Dates the reader must not add, as CUR:YYYY-MM-DD (e.g. the Fed's Oct 2027 strategy-only meeting)",
+"status": {
+"checked": "2026-12-13T15:54:09+00:00",
+"USD": "ok: 7 future dates read, next 2027-01-27, 0 changed",
+"EUR": "ok: 17 future dates read, next 2026-12-17, 8 changed",
+"GBP": "ok: 9 future dates read, next 2026-12-17, 0 changed",
+"JPY": "ok: 9 future dates read, next 2026-12-18, 0 changed",
+"AUD": "ok: 8 future dates read, next 2027-02-09, 2 changed",
+"CAD": "FAILED (HTTPError: HTTP Error 403: Forbidden); kept dates on file",
+"CNY": "computed: 20th of each month (next weekday)",
+"HKD": "the day after each Fed decision",
+"SGD": "no new statement; release calendar FAILED (RuntimeError: next statement date not found)"
+}
 }

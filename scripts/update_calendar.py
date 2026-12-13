@@ -160,16 +160,27 @@ def rba():
 
 
 def boc():
-    out = set()
-    for page in ("", "page/2/", "page/3/", "page/4/"):
+    """Several Bank of Canada pages, since some are blocked for GitHub's servers."""
+    out, errs = set(), []
+    pat = MON_RE + r"\s+(\d{1,2}),\s+(20\d\d)\s*\n?\s*(?:[^\n]{0,40}\n)?\s*(?:Bank of Canada )?Interest Rate Announcement"
+    for url in ("https://www.bankofcanada.ca/content_type/upcoming-events/",
+                "https://www.bankofcanada.ca/content_type/upcoming-events/page/2/",
+                "https://www.bankofcanada.ca/content_type/upcoming-events/page/3/",
+                "https://www.bankofcanada.ca/content_type/upcoming-events/feed/",
+                "https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/"):
         try:
-            t = text_of(get("https://www.bankofcanada.ca/content_type/upcoming-events/" + page))
-        except Exception:  # noqa: BLE001
-            if not page:
-                raise
-            break
-        for m in re.finditer(MON_RE + r"\s+(\d{1,2}),\s+(20\d\d)\s*\n?\s*(?:[^\n]{0,40}\n)?\s*Interest Rate Announcement", t):
+            t = text_of(get(url))
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"{url.split('bankofcanada.ca/')[1] or 'home'}: {str(e)[:40]}")
+            continue
+        for m in re.finditer(pat, t, re.I):
             out.add(D(m.group(3), mon(m.group(1)), m.group(2)))
+        # schedule lists such as "Wednesday, January 27, 2027" on the key interest rate page
+        if "key-interest-rate" in url:
+            for m in re.finditer(r"Wednesday,\s+" + MON_RE + r"\s+(\d{1,2}),\s+(20\d\d)", t):
+                out.add(D(m.group(3), mon(m.group(1)), m.group(2)))
+    if not out and errs:
+        raise RuntimeError("; ".join(errs))
     return out
 
 
@@ -186,11 +197,14 @@ def lpr(years):
 
 def mas_next():
     t = text_of(get("https://www.mas.gov.sg/monetary-policy/advance-release-calendar"))
-    i = t.find("Monetary Policy Statement")
-    m = re.search(r"(NLT\s+)?(\d{1,2})\s+" + MON_RE + r"\s+(20\d\d)", t[i:i + 600] if i >= 0 else "")
-    if not m:
-        raise RuntimeError("next statement date not found")
-    return D(m.group(4), mon(m.group(3)), m.group(2)), bool(m.group(1))
+    pat = r"(NLT\s+)?(\d{1,2})\s+" + MON_RE + r"\s+(20\d\d)"
+    hits = [m.start() for m in re.finditer(r"Monetary Policy Statement|Statement for", t)]
+    for i in hits:
+        m = re.search(pat, t[i:i + 400])
+        if m:
+            return D(m.group(4), mon(m.group(3)), m.group(2)), bool(m.group(1))
+    near = t[hits[0]:hits[0] + 150].replace("\n", " | ") if hits else t[:150].replace("\n", " | ")
+    raise RuntimeError(f"next statement date not found ({len(hits)} mentions; text: {near})")
 
 
 def mas_statements():

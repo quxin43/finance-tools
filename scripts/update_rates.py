@@ -1,0 +1,333 @@
+"""
+Download central-bank policy rates and Singapore SORA, and write data/rates.json.
+
+Every source is tried on its own. If one fails, that currency keeps the history already saved in
+data/rates.json, and the failure is written to data/rates_status.json, so the rest still update.
+History only grows: new downloads are merged with what is already saved.
+
+Rates are stored as change points ("steps"): [date the new rate took effect, rate in %].
+SORA is stored daily.
+
+Sources
+  USD  Fed funds target, upper bound   FRED DFEDTARU (from Dec 2008), DFEDTAR before that
+  EUR  ECB deposit facility rate       ECB data API, series FM.D.U2.EUR.4F.KR.DFR.LEV
+  GBP  Bank of England Bank Rate        BoE database, series IUDBEDR
+  AUD  RBA cash rate target            RBA statistics table F1.1
+  CAD  Bank of Canada target rate      Bank of Canada Valet API, series V39079
+  JPY  Bank of Japan policy rate        seeded below; new decisions read from the BoJ's statements
+  CNY  1-year Loan Prime Rate           China Foreign Exchange Trade System (chinamoney.com.cn); seeded below
+  HKD  HKMA Base Rate                   derived from the Fed: upper bound + 0.25 (lower bound + 0.50) under the peg
+  SGD  SORA, daily                      MAS statistics API
+"""
+import csv
+import io
+import json
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "rates.json"
+STATUS = ROOT / "data" / "rates_status.json"
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+      "Accept": "*/*"}
+
+META = {
+    "USD": {"name": "USD (Fed funds, upper bound)", "bank": "Federal Reserve (FOMC)"},
+    "EUR": {"name": "EUR (ECB deposit rate)", "bank": "European Central Bank"},
+    "GBP": {"name": "GBP (BoE Bank Rate)", "bank": "Bank of England (MPC)"},
+    "JPY": {"name": "JPY (BoJ policy rate)", "bank": "Bank of Japan"},
+    "AUD": {"name": "AUD (RBA cash rate)", "bank": "Reserve Bank of Australia"},
+    "CAD": {"name": "CAD (BoC overnight rate)", "bank": "Bank of Canada"},
+    "CNY": {"name": "CNY (PBoC 1Y LPR / benchmark)", "bank": "People's Bank of China (LPR fixing)"},
+    "HKD": {"name": "HKD (HKMA Base Rate)", "bank": "Hong Kong Monetary Authority"},
+    "SGD": {"name": "SGD overnight SORA", "bank": "Monetary Authority of Singapore"},
+}
+
+# Decisions with no simple data feed. Dates are announcement dates.
+SEED = {
+    # BoJ: -0.1% from 29 Jan 2016 (applied from 16 Feb 2016); range 0-0.1% from Mar 2024 (shown as 0.1)
+    "JPY": [["2016-01-29", -0.10], ["2024-03-19", 0.10], ["2024-07-31", 0.25], ["2025-01-24", 0.50],
+            ["2025-12-19", 0.75], ["2026-06-16", 1.00], ["2026-09-18", 1.25]],
+    # PBoC 1-year benchmark lending rate until the LPR reform, then the 1-year LPR (fixed on the 20th)
+    "CNY": [["2015-10-24", 4.35], ["2019-08-20", 4.25], ["2019-09-20", 4.20], ["2019-11-20", 4.15],
+            ["2020-02-20", 4.05], ["2020-04-20", 3.85], ["2021-12-20", 3.80], ["2022-01-20", 3.70],
+            ["2022-08-22", 3.65], ["2023-06-20", 3.55], ["2023-08-21", 3.45], ["2024-07-22", 3.35],
+            ["2024-10-21", 3.10], ["2025-05-20", 3.00]],
+}
+
+status = {}
+
+
+def get(url, data=None, headers=None, timeout=60):
+    h = dict(UA)
+    if headers:
+        h.update(headers)
+    req = urllib.request.Request(url, data=data, headers=h)
+    last = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(3 * (attempt + 1))
+    raise last
+
+
+def num(x):
+    try:
+        v = float(str(x).strip())
+        return v
+    except ValueError:
+        return None
+
+
+def to_steps(points):
+    """[[date, value], ...] daily or irregular -> change points only, sorted."""
+    out = []
+    for d, v in sorted(points):
+        if v is None:
+            continue
+        v = round(v, 4)
+        if not out or abs(out[-1][1] - v) > 1e-9:
+            out.append([d, v])
+    return out
+
+
+# ---------------- sources ----------------
+
+def fred(series):
+    raw = get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}").decode("utf-8", "replace")
+    rows = list(csv.reader(io.StringIO(raw)))
+    pts = []
+    for r in rows[1:]:
+        if len(r) >= 2 and re.match(r"\d{4}-\d{2}-\d{2}$", r[0]):
+            pts.append([r[0], num(r[1])])
+    return pts
+
+
+def usd():
+    pts = fred("DFEDTARU")
+    try:
+        old = [p for p in fred("DFEDTAR") if p[0] < "2008-12-16"]
+    except Exception:  # noqa: BLE001
+        old = []
+    return to_steps(old + pts)
+
+
+def eur():
+    raw = get("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata",
+              headers={"Accept": "text/csv"}).decode("utf-8", "replace")
+    rd = csv.DictReader(io.StringIO(raw))
+    return to_steps([[r["TIME_PERIOD"], num(r["OBS_VALUE"])] for r in rd if r.get("TIME_PERIOD")])
+
+
+def gbp():
+    q = urllib.parse.urlencode({"csv.x": "yes", "Datefrom": "01/Jan/1975", "Dateto": "now", "SeriesCodes": "IUDBEDR",
+                                "CSVF": "TN", "UsingCodes": "Y", "VPD": "Y", "VFD": "N"})
+    raw = get("https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?" + q,
+              headers={"Referer": "https://www.bankofengland.co.uk/boeapps/database/"}).decode("utf-8", "replace")
+    pts = []
+    for r in csv.reader(io.StringIO(raw)):
+        if len(r) >= 2:
+            try:
+                d = datetime.strptime(r[0].strip(), "%d %b %Y").date().isoformat()
+            except ValueError:
+                continue
+            pts.append([d, num(r[1])])
+    if not pts:
+        raise RuntimeError("no rows in BoE CSV: " + raw[:200].replace("\n", " "))
+    return to_steps(pts)
+
+
+def aud():
+    raw = get("https://www.rba.gov.au/statistics/tables/csv/f1.1-data.csv").decode("utf-8-sig", "replace")
+    rows = list(csv.reader(io.StringIO(raw)))
+    col = None
+    for r in rows:
+        if r and r[0].strip().lower() == "series id":
+            for i, c in enumerate(r):
+                if c.strip() == "FIRMMCRTD":
+                    col = i
+            break
+    if col is None:
+        raise RuntimeError("FIRMMCRTD column not found in RBA F1.1")
+    pts = []
+    for r in rows:
+        if len(r) > col:
+            for fmt in ("%d-%b-%Y", "%d/%m/%Y"):
+                try:
+                    d = datetime.strptime(r[0].strip(), fmt).date().isoformat()
+                    break
+                except ValueError:
+                    d = None
+            if d:
+                pts.append([d, num(r[col])])
+    return to_steps(pts)
+
+
+def cad():
+    js = json.loads(get("https://www.bankofcanada.ca/valet/observations/V39079/json"))
+    return to_steps([[o["d"], num(o["V39079"]["v"])] for o in js["observations"] if "V39079" in o])
+
+
+def jpy(prev):
+    """Seed + any newer decision found in the BoJ's latest policy statement."""
+    steps = to_steps(SEED["JPY"] + (prev or []))
+    note = "seed"
+    try:
+        html = get("https://www.boj.or.jp/en/mopo/mpmdeci/index.htm").decode("utf-8", "replace")
+        links = sorted(set(re.findall(r'/en/mopo/mpmdeci/mpr_(\d{4})/k(\d{6})a\.pdf', html)), key=lambda t: t[1])
+        if links:
+            y, ymd = links[-1]
+            d = f"20{ymd[:2]}-{ymd[2:4]}-{ymd[4:6]}"
+            pdf = get(f"https://www.boj.or.jp/en/mopo/mpmdeci/mpr_{y}/k{ymd}a.pdf")
+            text = pdf_text(pdf)
+            m = re.search(r"at around\s+([0-9.]+)\s+percent", text)
+            if m:
+                rate = float(m.group(1))
+                if d > steps[-1][0] and abs(rate - steps[-1][1]) > 1e-9:
+                    steps.append([d, rate])
+                note = f"read BoJ statement {d}: {rate}%"
+            else:
+                note = f"BoJ statement {d}: rate not found in text"
+    except Exception as e:  # noqa: BLE001
+        note = f"BoJ page not read ({e.__class__.__name__}: {e}); kept saved values"
+    return to_steps(steps), note
+
+
+def pdf_text(b):
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return ""
+    r = PdfReader(io.BytesIO(b))
+    return " ".join((p.extract_text() or "") for p in r.pages[:3])
+
+
+def cny(prev):
+    steps = to_steps(SEED["CNY"] + (prev or []))
+    note = "seed"
+    try:
+        end = date.today().isoformat()
+        url = ("https://www.chinamoney.com.cn/ags/ms/cm-u-bk-currency/LprHis?lang=EN&strStartDate=2019-08-20"
+               f"&strEndDate={end}")
+        js = json.loads(get(url, data=b"", headers={"Referer": "https://www.chinamoney.com.cn/english/bmklpr/"}))
+        recs = js.get("records") or js.get("data", {}).get("records") or []
+        pts = []
+        for rec in recs:
+            d = None
+            for k, v in rec.items():
+                s = str(v)
+                if re.match(r"\d{4}-\d{2}-\d{2}$", s):
+                    d = s
+                elif re.match(r"\d{2}/\d{2}/\d{4}$", s):
+                    d = datetime.strptime(s, "%d/%m/%Y").date().isoformat()
+            v1 = next((num(v) for k, v in rec.items() if k.upper().replace("_", "") in ("1Y", "LPR1Y", "SHIBOR1Y")), None)
+            if d and v1 is not None:
+                pts.append([d, v1])
+        if pts:
+            steps = to_steps([p for p in SEED["CNY"] if p[0] < "2019-08-20"] + pts)
+            note = f"read {len(pts)} LPR fixings"
+        else:
+            note = "LPR page read but no fixings found; kept saved values. Keys: " + ",".join(list(recs[0].keys())[:8]) if recs else "LPR page returned no records"
+    except Exception as e:  # noqa: BLE001
+        note = f"LPR page not read ({e.__class__.__name__}: {e}); kept saved values"
+    return steps, note
+
+
+def hkd(usd_steps):
+    # Base Rate = Fed funds lower bound + 0.50 (= upper bound + 0.25) since 26 Mar 2009; announced the day after the Fed
+    out = []
+    for d, v in usd_steps:
+        if d < "2009-03-26":
+            continue
+        dd = (date.fromisoformat(d) + timedelta(days=1)).isoformat()
+        out.append([dd, round(v + 0.25, 4)])
+    return to_steps(out)
+
+
+def sgd():
+    """Daily SORA from the MAS statistics API (tries the current and older endpoints)."""
+    tried = []
+    for url in (
+        "https://eservices.mas.gov.sg/api/action/datastore/search.json?resource_id=9a0bf149-308c-4bd2-832d-76c8e6cb47ed"
+        "&limit=1000&fields=end_of_day,sora&sort=end_of_day%20desc&offset={off}",
+    ):
+        try:
+            pts, off = [], 0
+            while True:
+                js = json.loads(get(url.format(off=off)))
+                recs = js.get("result", {}).get("records", [])
+                for rec in recs:
+                    v = num(rec.get("sora"))
+                    if rec.get("end_of_day") and v is not None:
+                        pts.append([rec["end_of_day"][:10], v])
+                if len(recs) < 1000 or off > 20000:
+                    break
+                off += 1000
+            if pts:
+                return sorted(pts)
+            tried.append(url[:60] + ": no records")
+        except Exception as e:  # noqa: BLE001
+            tried.append(f"{url[:60]}: {e.__class__.__name__}: {e}")
+    raise RuntimeError("; ".join(tried))
+
+
+# ---------------- main ----------------
+
+def merge_steps(old, new):
+    """History only grows: keep old points before the first new date, then the new series."""
+    if not new:
+        return old or []
+    first = new[0][0]
+    return to_steps([p for p in (old or []) if p[0] < first] + new)
+
+
+def main():
+    prev = {}
+    if OUT.exists():
+        try:
+            prev = json.loads(OUT.read_text())
+        except Exception:  # noqa: BLE001
+            prev = {}
+    psteps = prev.get("steps", {})
+    steps = {}
+    for k, fn in (("USD", usd), ("EUR", eur), ("GBP", gbp), ("AUD", aud), ("CAD", cad)):
+        try:
+            s = fn()
+            steps[k] = merge_steps(psteps.get(k), s)
+            status[k] = f"ok: {len(s)} rate changes, latest {s[-1][1]}% from {s[-1][0]}"
+        except Exception as e:  # noqa: BLE001
+            steps[k] = psteps.get(k, [])
+            status[k] = f"FAILED ({e.__class__.__name__}: {str(e)[:200]}); kept {len(steps[k])} saved points"
+    steps["JPY"], status["JPY"] = jpy(psteps.get("JPY"))
+    steps["CNY"], status["CNY"] = cny(psteps.get("CNY"))
+    steps["HKD"] = hkd(steps.get("USD", [])) or psteps.get("HKD", [])
+    status["HKD"] = f"derived from USD: {len(steps['HKD'])} points"
+    try:
+        s = sgd()
+        old = prev.get("sora", [])
+        first = s[0][0]
+        sora = sorted({d: v for d, v in ([p for p in old if p[0] < first] + s)}.items())
+        sora = [[d, v] for d, v in sora]
+        status["SGD"] = f"ok: {len(s)} daily SORA values, latest {s[-1][1]}% on {s[-1][0]}"
+    except Exception as e:  # noqa: BLE001
+        sora = prev.get("sora", [])
+        status["SGD"] = f"FAILED ({e.__class__.__name__}: {str(e)[:300]}); kept {len(sora)} saved values"
+
+    out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "meta": META,
+           "steps": steps, "sora": sora}
+    OUT.write_text(json.dumps(out, separators=(",", ":")))
+    STATUS.write_text(json.dumps({"generated": out["generated"], "status": status}, indent=1))
+    for k, v in status.items():
+        print(f"{k}: {v}")
+
+
+if __name__ == "__main__":
+    main()

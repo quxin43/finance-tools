@@ -32,13 +32,18 @@ jobs:
           python-version: "3.12"
 
       - name: Install packages
-        run: pip install --upgrade yfinance pandas
+        run: pip install --upgrade yfinance pandas pypdf
 
       - name: Download data
         env:
           SCHEDULE: ${{ github.event.schedule }}   # empty for manual runs and pushes
           OILPRICEAPI_KEY: ${{ secrets.OILPRICEAPI_KEY }}   # UK gasoil (Settings > Secrets and variables > Actions)
         run: python scripts/update_data.py
+
+      # Policy rates and SORA for the Interest rates tab; a failure here never stops the other data or the site
+      - name: Download interest rates
+        continue-on-error: true
+        run: python scripts/update_rates.py
 
       - name: Save data to the repository
         run: |

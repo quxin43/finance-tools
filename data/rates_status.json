@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T09:39:16+00:00",
+ "generated": "2026-12-14T10:07:49+00:00",
  "status": {
   "USD": "ok: 34 rate changes, latest 4.25% from 2026-12-10",
   "EUR": "ok: 64 rate changes, latest 2.5% from 2026-09-16",
@@ -7,7 +7,7 @@
   "AUD": "ok: 40 rate changes, latest 4.85% from 2026-11-04 (cash-rate page: RuntimeError: only 7 rows read; used daily table F1)",
   "CAD": "ok: 35 rate changes, latest 2.75% from 2026-12-10",
   "JPY": "read BoJ statement 2026-10-30: 1.25%",
-  "CNY": "LPR history not read (RuntimeError: no records; reply starts: {\"head\": {\"version\": \"2.0\", \"provider\": \"CWAP\", \"req_code\": \"\", \"rep_code\": \"500\", \"rep_message\": null, \"ts\": 1797241139498, \"producer\": \"\", \"tstext\": \"2026-12-14 17:38:59\"}, \"data\": null, \"records\": []}); latest fixing read: 3.0% on 2026-11-20",
+  "CNY": "LPR history not read (RuntimeError: no records; reply starts: {\"head\": {\"version\": \"2.0\", \"provider\": \"CWAP\", \"req_code\": \"\", \"rep_code\": \"500\", \"rep_message\": null, \"ts\": 1797242850649, \"producer\": \"\", \"tstext\": \"2026-12-14 18:07:30\"}, \"data\": null, \"records\": []}); latest fixing read: 3.0% on 2026-11-20",
   "HKD": "derived from USD: 33 points",
   "SGD": "ok: 5384 daily SORA values, latest 1.8134% on 2026-12-11"
  }

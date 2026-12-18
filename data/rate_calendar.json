@@ -308,7 +308,15 @@
 "2027-07-29",
 "2027-09-16",
 "2027-11-04",
-"2027-12-16"
+"2027-12-16",
+"2028-02-03",
+"2028-03-09",
+"2028-04-27",
+"2028-06-15",
+"2028-08-03",
+"2028-09-21",
+"2028-11-02",
+"2028-12-14"
 ],
 "JPY": [
 "2016-01-29",
@@ -967,10 +975,10 @@
 ],
 "skip_note": "Dates the reader must not add, as CUR:YYYY-MM-DD (e.g. the Fed's Oct 2027 strategy-only meeting)",
 "status": {
-"checked": "2026-12-18T01:41:28+00:00",
+"checked": "2026-12-18T13:01:51+00:00",
 "USD": "ok: 7 future dates read, next 2027-01-27, 0 changed",
 "EUR": "ok: 16 future dates read, next 2027-02-04, 0 changed",
-"GBP": "ok: 8 future dates read, next 2027-02-04, 0 changed",
+"GBP": "ok: 16 future dates read, next 2027-02-04, 8 changed",
 "JPY": "ok: 8 future dates read, next 2027-01-22, 0 changed",
 "AUD": "ok: 8 future dates read, next 2027-02-09, 0 changed",
 "CAD": "FAILED (RuntimeError: content_type/upcoming-events/: HTTP Error 403: Forbidden; content_type/upcoming-events/page/2/: HTTP Error 403: Forbidden; content_type/upcoming-event); kept dates on file",

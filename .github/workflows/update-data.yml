@@ -47,12 +47,6 @@ jobs:
           MAS_API_KEY: ${{ secrets.MAS_API_KEY }}   # SORA from the MAS API portal (free key); optional
         run: python scripts/update_rates.py
 
-      # One-off test of free sources for coffee and sugar prices (writes data/softs_probe.json only)
-      - name: Test coffee and sugar sources
-        continue-on-error: true
-        timeout-minutes: 5
-        run: python scripts/probe_softs.py
-
       - name: Save data to the repository
         run: |
           git config user.name "github-actions[bot]"

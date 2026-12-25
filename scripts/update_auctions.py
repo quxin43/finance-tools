@@ -6,8 +6,8 @@ Writes data/auctions.json with
   - every auction Treasury has announced but not yet held,
   - estimated auctions for the next 6 months (no CUSIP, no rate), replaced by the real ones once announced.
 
-Source: TreasuryDirect's auction data service (TA_WS). Backup: Treasury's Fiscal Data API (auctions_query and
-upcoming_auctions). Both are free and need no key. If both fail, the saved file is kept unchanged.
+Source: TreasuryDirect's auction data service (TA_WS), free, no key. If it fails, the saved file is kept unchanged.
+(Treasury's Fiscal Data "auctions_query" table is not used: in Dec 2026 it stopped at Oct 2026, without rates.)
 
 Estimates
   - Bills (weekly; 52-week every 4 weeks): the weekday each term usually uses for announcement, auction and issue,
@@ -89,7 +89,11 @@ def norm(rec):
         t = stype.split()[0] if stype else (kind.split()[0] if kind else "")
     if t not in ("Bill", "Note", "Bond", "CMB", "TIPS", "FRN"):
         return None
-    term = pick(rec, "originalSecurityTerm", "original_security_term") or pick(rec, "securityTerm", "security_term") or ""
+    # Bills: their own term (a 13-week bill can reopen a 26-week CUSIP). Notes and bonds: the original term
+    # (a reopened 10-year note is still a "10-Year", even when it has 9 years 11 months left).
+    own = pick(rec, "securityTerm", "security_term") or ""
+    orig = pick(rec, "originalSecurityTerm", "original_security_term") or ""
+    term = own if t in ("Bill", "CMB") else (orig or own)
     row = {
         "type": t,
         "term": term.strip(),
@@ -116,33 +120,34 @@ def norm(rec):
 
 
 def from_treasurydirect():
-    rows = []
+    """Search by date range (month by month), then the announced list. If the search fails, use the
+    'auctioned' list per security type (each capped at 250 rows by Treasury)."""
     base = "https://www.treasurydirect.gov/TA_WS/securities/"
-    q = urllib.parse.urlencode({"format": "json", "dateFieldName": "auctionDate", "pagesize": 2000,
-                                "startDate": FETCH_FROM.isoformat(), "endDate": (TODAY + timedelta(days=60)).isoformat()})
-    rows += get_json(base + "search?" + q)
+    rows, errs = [], []
+    d = FETCH_FROM.replace(day=1)
+    end = TODAY + timedelta(days=60)
+    while d <= end:
+        nxt = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+        q = urllib.parse.urlencode({"startdate": d.isoformat(), "enddate": (nxt - timedelta(days=1)).isoformat(),
+                                    "format": "json"})
+        try:
+            got = get_json(base + "search?" + q)
+            rows += got if isinstance(got, list) else []
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"search {d:%Y-%m}: {e}")
+        d = nxt
+    if errs or not rows:
+        for t, days in (("Bill", 200), ("CMB", 200), ("Note", 560), ("Bond", 560), ("TIPS", 560), ("FRN", 560)):
+            try:
+                rows += get_json(base + f"auctioned?format=json&type={t}&days={days}")
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"auctioned {t}: {e}")
     try:
         rows += get_json(base + "announced?format=json&days=30")
-    except Exception:  # noqa: BLE001
-        pass
-    return rows
-
-
-def from_fiscaldata():
-    base = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/"
-    rows, page = [], 1
-    while True:
-        q = urllib.parse.urlencode({"filter": f"auction_date:gte:{FETCH_FROM.isoformat()}",
-                                    "page[size]": 1000, "page[number]": page, "sort": "auction_date"})
-        j = get_json(base + "auctions_query?" + q)
-        rows += j.get("data", [])
-        if page >= int((j.get("meta") or {}).get("total-pages") or 1):
-            break
-        page += 1
-    try:
-        rows += get_json(base + "upcoming_auctions?" + urllib.parse.urlencode({"page[size]": 200})).get("data", [])
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        errs.append(f"announced: {e}")
+    if errs:
+        print("TreasuryDirect notes: " + "; ".join(errs[:6]))
     return rows
 
 
@@ -252,7 +257,7 @@ def estimate(rows):
 
 def main():
     status, raw, source = [], None, None
-    for name, fn in (("TreasuryDirect", from_treasurydirect), ("Fiscal Data", from_fiscaldata)):
+    for name, fn in (("TreasuryDirect", from_treasurydirect),):
         try:
             got = fn()
             if got:

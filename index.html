@@ -2998,9 +2998,10 @@ function decisions(k){
     const end = Math.min(t + 8*DAY, nxt - DAY);
     const b = rateAt(steps, t - DAY), a = rateAt(steps, end);
     if (a == null) return;
-    steps.forEach((s, j) => { if (s[0] >= t - DAY && s[0] <= end) used.add(j); });
+    let eff = t;   // the day the new rate starts (ECB: about 6 days after the meeting), so the dot sits on the step
+    steps.forEach((s, j) => { if (s[0] >= t - DAY && s[0] <= end){ used.add(j); if (j && s[1] !== steps[j-1][1]) eff = s[0]; } });
     const chg = b == null ? 0 : Math.round((a - b)*100);
-    rows.push({t, k, kind: chg > 0 ? "Hike" : chg < 0 ? "Cut" : "Hold", chg, after:a, note:""});
+    rows.push({t, eff: chg ? Math.max(eff, t) : t, k, kind: chg > 0 ? "Hike" : chg < 0 ? "Cut" : "Hold", chg, after:a, note:""});
   });
   const first = meets.length ? meets[0] : Infinity;
   steps.forEach((s, j) => {
@@ -3077,7 +3078,7 @@ function render(){
     pts.push({x:t1, y:steps[steps.length-1][1]});
     ds.push({label:name(c.k), data:pts, stepped:"before", borderColor:col, borderWidth:2, pointRadius:0, order:2, rKind:"line", rK:c.k});
     const m = DEC[c.k].rows.filter(r => r.t >= t0 && !r.note);
-    ds.push({label:c.k + " decisions", type:"scatter", data:m.map(r => ({x:r.t, y:r.after, r})), showLine:false,
+    ds.push({label:c.k + " decisions", type:"scatter", data:m.map(r => ({x:r.eff || r.t, y:r.after, r})), showLine:false,
       pointRadius:3.6, pointHoverRadius:6, pointBorderWidth:1.6, borderColor:col,
       pointBackgroundColor:m.map(r => r.chg ? col : surf), order:1, rKind:"dots"});
     ends.push({v: steps[steps.length-1][1], c: col, lab: c.k + " " + pct(steps[steps.length-1][1])});
@@ -3098,7 +3099,8 @@ function render(){
         tooltip:{
           filter: it => it.dataset.rKind === "dots" || it.dataset.rKind === "line",
           callbacks:{
-            title: its => its.length ? fd(its[0].parsed.x) : "",
+            title: its => { if (!its.length) return ""; const r = its[0].raw && its[0].raw.r;
+              return r ? "Decision " + fd(r.t) + (r.eff && r.eff !== r.t ? " (new rate from " + fd(r.eff) + ")" : "") : fd(its[0].parsed.x); },
             label: it => {
               const r = it.raw.r;
               if (r) return `${r.k}: ${r.kind}${r.chg ? " " + (r.chg>0?"+":"−") + Math.abs(r.chg) + " bp" : ""} → ${pct(r.after)}`;

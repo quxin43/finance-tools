@@ -45,12 +45,15 @@ def get_json(url, timeout=90):
 
 
 def d10(v):
-    if not v or not isinstance(v, str) or len(v) < 10 or v[:4] in ("null", "0001"):
+    """'2026-12-22T00:00:00', '2026-12-22' or '12/22/2026' -> '2026-12-22'."""
+    if not v or not isinstance(v, str) or len(v) < 8 or v[:4] in ("null", "0001"):
         return None
-    try:
-        return date.fromisoformat(v[:10]).isoformat()
-    except ValueError:
-        return None
+    for f in ("%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(v.strip()[:10].split(" ")[0], f).date().isoformat()
+        except ValueError:
+            pass
+    return None
 
 
 def num(v):
@@ -120,30 +123,19 @@ def norm(rec):
 
 
 def from_treasurydirect():
-    """Search by date range (month by month), then the announced list. If the search fails, use the
-    'auctioned' list per security type (each capped at 250 rows by Treasury)."""
+    """TreasuryDirect's 'auctioned' list per security type (Treasury caps each at 250 rows, newest first), plus the
+    'announced' list. (The 'search' service ignored its date range in Dec 2026 and returned all 10,000+ rows.)"""
     base = "https://www.treasurydirect.gov/TA_WS/securities/"
     rows, errs = [], []
-    d = FETCH_FROM.replace(day=1)
-    end = TODAY + timedelta(days=60)
-    while d <= end:
-        nxt = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
-        q = urllib.parse.urlencode({"startdate": d.isoformat(), "enddate": (nxt - timedelta(days=1)).isoformat(),
-                                    "format": "json"})
+    for t, days in (("Bill", 200), ("CMB", 200), ("Note", 560), ("Bond", 560), ("TIPS", 560), ("FRN", 560)):
         try:
-            got = get_json(base + "search?" + q)
+            got = get_json(base + f"auctioned?format=json&type={t}&days={days}")
             rows += got if isinstance(got, list) else []
         except Exception as e:  # noqa: BLE001
-            errs.append(f"search {d:%Y-%m}: {e}")
-        d = nxt
-    if errs or not rows:
-        for t, days in (("Bill", 200), ("CMB", 200), ("Note", 560), ("Bond", 560), ("TIPS", 560), ("FRN", 560)):
-            try:
-                rows += get_json(base + f"auctioned?format=json&type={t}&days={days}")
-            except Exception as e:  # noqa: BLE001
-                errs.append(f"auctioned {t}: {e}")
+            errs.append(f"auctioned {t}: {e}")
     try:
-        rows += get_json(base + "announced?format=json&days=30")
+        got = get_json(base + "announced?format=json&days=30")
+        rows += got if isinstance(got, list) else []
     except Exception as e:  # noqa: BLE001
         errs.append(f"announced: {e}")
     if errs:
@@ -271,10 +263,11 @@ def main():
         print("auctions: no source worked; kept saved file. " + "; ".join(status))
         return
 
-    seen, rows = {}, []
+    seen, rows, skipped = {}, [], 0
     for rec in raw:
-        r = norm(rec)
+        r = norm(rec) if isinstance(rec, dict) else None
         if not r:
+            skipped += 1
             continue
         key = (r["cusip"], r["auc"])
         old = seen.get(key)
@@ -289,7 +282,8 @@ def main():
     c = Counter(r["status"] for r in shown)
     out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source,
            "from": SHOW_FROM.isoformat(), "to": EST_TO.isoformat(), "status": "; ".join(status),
-           "counts": dict(c), "rows": shown}
+           "counts": dict(c), "skipped": skipped,
+           "sample": json.dumps(raw[0])[:600] if raw else None, "rows": shown}
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     print(f"auctions: {source}; {len(shown)} rows " + ", ".join(f"{k} {v}" for k, v in sorted(c.items()))
           + "; types " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(r['type'] for r in shown).items())))

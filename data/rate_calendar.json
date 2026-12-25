@@ -975,7 +975,7 @@
 ],
 "skip_note": "Dates the reader must not add, as CUR:YYYY-MM-DD (e.g. the Fed's Oct 2027 strategy-only meeting)",
 "status": {
-"checked": "2026-12-25T03:49:38+00:00",
+"checked": "2026-12-25T04:06:24+00:00",
 "USD": "ok: 7 future dates read, next 2027-01-27, 0 changed",
 "EUR": "ok: 16 future dates read, next 2027-02-04, 0 changed",
 "GBP": "ok: 16 future dates read, next 2027-02-04, 0 changed",

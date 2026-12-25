@@ -26,6 +26,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "data" / "auctions.json"
 UA = {"User-Agent": "Mozilla/5.0 (finance-tools data update; GitHub Actions)", "Accept": "application/json"}
 TODAY = date.today()
+REASONS = Counter()   # why records could not be read (saved in the output for checking)
 SHOW_FROM = TODAY - timedelta(days=183)      # rows shown on the page
 FETCH_FROM = TODAY - timedelta(days=560)     # last year's coupon auctions are needed for the estimates
 EST_TO = TODAY + timedelta(days=183)
@@ -91,7 +92,18 @@ def norm(rec):
     else:
         t = stype.split()[0] if stype else (kind.split()[0] if kind else "")
     if t not in ("Bill", "Note", "Bond", "CMB", "TIPS", "FRN"):
-        return None
+        # type field missing or named differently: work it out from the term ("13-Week", "10-Year")
+        st = (pick(rec, "securityTerm", "security_term") or "").lower()
+        if "week" in st or "day" in st:
+            t = "Bill"
+        elif "year" in st:
+            try:
+                t = "Bond" if int(st.split("-")[0]) >= 20 else "Note"
+            except ValueError:
+                t = "Note"
+        else:
+            REASONS["type"] += 1
+            return None
     # Bills: their own term (a 13-week bill can reopen a 26-week CUSIP). Notes and bonds: the original term
     # (a reopened 10-year note is still a "10-Year", even when it has 9 years 11 months left).
     own = pick(rec, "securityTerm", "security_term") or ""
@@ -114,6 +126,7 @@ def norm(rec):
         "reopen": yes(pick(rec, "reopening", "reopening_ind")),
     }
     if not row["auc"]:
+        REASONS["auction date"] += 1
         return None
     done = any(row[k] is not None for k in ("rate", "inv", "yld", "margin"))
     row["status"] = "Auctioned" if done else "Announced"
@@ -282,8 +295,9 @@ def main():
     c = Counter(r["status"] for r in shown)
     out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source,
            "from": SHOW_FROM.isoformat(), "to": EST_TO.isoformat(), "status": "; ".join(status),
-           "counts": dict(c), "skipped": skipped,
-           "sample": json.dumps(raw[0])[:600] if raw else None, "rows": shown}
+           "counts": dict(c), "skipped": skipped, "skip_reasons": dict(REASONS),
+           "sample": ({k: v for k, v in raw[0].items() if v not in ("", None)} if raw and isinstance(raw[0], dict) else None),
+           "rows": shown}
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     print(f"auctions: {source}; {len(shown)} rows " + ", ".join(f"{k} {v}" for k, v in sorted(c.items()))
           + "; types " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(r['type'] for r in shown).items())))

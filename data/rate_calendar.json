@@ -1,6 +1,6 @@
 {
 "note": "Scheduled decision (announcement) dates. Updated by scripts/update_calendar.py on every data run; dates before 2026 are from records and may be off by a day.",
-"updated": "2026-12-24",
+"updated": "2026-12-25",
 "meetings": {
 "USD": [
 "2016-01-27",
@@ -975,7 +975,7 @@
 ],
 "skip_note": "Dates the reader must not add, as CUR:YYYY-MM-DD (e.g. the Fed's Oct 2027 strategy-only meeting)",
 "status": {
-"checked": "2026-12-24T20:25:58+00:00",
+"checked": "2026-12-25T01:32:47+00:00",
 "USD": "ok: 7 future dates read, next 2027-01-27, 0 changed",
 "EUR": "ok: 16 future dates read, next 2027-02-04, 0 changed",
 "GBP": "ok: 16 future dates read, next 2027-02-04, 0 changed",

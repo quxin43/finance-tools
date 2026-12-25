@@ -53,6 +53,12 @@ jobs:
         timeout-minutes: 5
         run: python scripts/update_auctions.py
 
+      # Singapore T-bills, SGS bonds and Savings Bonds for the SG bills & bonds tab; a failure never stops the rest
+      - name: Download Singapore bills and bonds
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/update_sgs.py
+
       - name: Save data to the repository
         run: |
           git config user.name "github-actions[bot]"

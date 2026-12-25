@@ -148,7 +148,7 @@ def norm_auction(rec):
         if tn is None and days:
             tn = days / 365.25
         ten = f"{int(round(tn))}-year" if tn else "bond"
-    sub = pick(rec, "sgs_type", "product_type", "bond_type", "type_of_sgs") or ""
+    sub = ""
     rate = num(pick(rec, "rate", "coupon", "coupon_rate"))
     row = {"prod": p, "tenor": ten, "sub": sub if p == "SGS bond" else "", "code": code,
            "isin": pick(rec, "isin_code", "isin"),
@@ -159,7 +159,14 @@ def norm_auction(rec):
            "avg": num(pick(rec, "avg_yield", "average_yield")),
            "cpn": rate if (p == "SGS bond" and rate) else None,
            "btc": num(pick(rec, "bid_to_cover", "bid_to_cover_ratio")),
-           "reopen": str(pick(rec, "reopening", "reopen_ind", "new_reopen") or "").lower().startswith(("y", "re"))}
+           "reopen": str(pick(rec, "reopened_issue", "reopening", "reopen_ind", "new_reopen") or "").lower().startswith(("y", "re"))}
+    for k in ("med", "avg", "btc"):          # syndicated bonds have no median / average yield (MAS shows 0)
+        if row[k] == 0:
+            row[k] = None
+    # MAS fills results with 0 until the auction is held
+    if not row["cut"] or not num(pick(rec, "total_bids")):
+        for k in ("cut", "med", "avg", "btc"):
+            row[k] = None
     row["status"] = "Auctioned" if row["cut"] is not None else ("Announced" if auc >= TODAY.isoformat() else "Auctioned")
     return row
 
@@ -305,11 +312,15 @@ def main():
                                        "sample": json.dumps(raw_a[:1])[:1500] if raw_a else None}))
         return
     est = estimate(rows)
-    shown = [r for r in rows if r["auc"] >= SHOW_FROM.isoformat()] + est
+    # rows older than 6 months are kept for the chart only (SGS bonds of one tenor are auctioned once or twice a year)
+    for r in rows:
+        if r["auc"] < SHOW_FROM.isoformat():
+            r["old"] = True
+    shown = [r for r in rows if r["status"] == "Auctioned" or r["auc"] >= SHOW_FROM.isoformat()] + est
     shown.sort(key=lambda r: (r["auc"], r["prod"], r["tenor"]))
-    c = Counter(r["status"] for r in shown)
+    c = Counter(r["status"] for r in shown if not r.get("old"))
     out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "from": SHOW_FROM.isoformat(),
-           "to": EST_TO.isoformat(), "status": "; ".join(status + NOTES), "counts": dict(c),
+           "to": EST_TO.isoformat(), "chart_from": FETCH_FROM.isoformat(), "status": "; ".join(status + NOTES), "counts": dict(c),
            "products": dict(Counter(f"{r['prod']} {r['tenor']}" for r in shown)),
            "sample": {"bills_bonds": raw_a[0] if raw_a else None},
            "rows": shown}

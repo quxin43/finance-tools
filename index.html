@@ -325,6 +325,37 @@ button{font:inherit;cursor:pointer}
 .rtab .r-ntab tr.soon td{background:var(--green-soft)}
 .rtab .r-more{margin-top:10px}
 @media (max-width:640px){.rtab .r-chart{height:360px}.rtab .hide-s{display:none}}
+/* Treasury auctions tab */
+.tau .r-sub{color:var(--muted);font-size:.88rem;margin:2px 0 12px;max-width:95ch}
+.tau .t-f{display:grid;gap:8px;margin-bottom:12px}
+.tau .t-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tau .t-row>.t-l{color:var(--muted);font-size:.8rem;min-width:62px}
+.tau .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--sheet);color:var(--muted);border-radius:999px;padding:4px 10px;font:500 .8rem "Public Sans",sans-serif;cursor:pointer}
+.tau .chip i{width:14px;height:3px;border-radius:2px}
+.tau .chip[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+.tau .chip.bulk{border-style:dashed}
+.tau select,.tau input{font:inherit;font-size:.85rem;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.tau input[type=search]{min-width:200px}
+.tau .t-tiles{display:flex;flex-wrap:wrap;gap:8px 22px;margin:4px 0 12px}
+.tau .t-tiles b{font:600 1.35rem "Familjen Grotesk",sans-serif;display:block}
+.tau .t-tiles span{font-size:.76rem;color:var(--muted)}
+.tau .t-chart{position:relative;height:440px}
+.tau .t-foot{color:var(--muted);font-size:.76rem;margin:6px 0 0}
+.tau table{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+.tau th{text-align:left;font-weight:600;color:var(--muted);font-size:.74rem;border-bottom:1px solid var(--line);padding:6px 7px;white-space:nowrap}
+.tau th button{all:unset;cursor:pointer}
+.tau th[aria-sort="ascending"] button::after{content:" ▲"}.tau th[aria-sort="descending"] button::after{content:" ▼"}
+.tau td{border-bottom:1px solid var(--line);padding:5px 7px;white-space:nowrap}
+.tau td.num,.tau th.num{text-align:right}
+.tau td.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem}
+.tau .pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:600}
+.tau .s-Auctioned{background:var(--green-soft);color:var(--green)}
+.tau .s-Announced{background:color-mix(in srgb,var(--ref-b) 18%,transparent);color:var(--ref-b)}
+.tau .s-Estimated{background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold)}
+.tau tr.est td{color:var(--muted)}
+.tau .sm{color:var(--muted);font-size:.74rem}
+.tau .r-more{margin-top:10px}
+@media (max-width:640px){.tau .t-chart{height:340px}.tau .hide-s{display:none}}
 </style>
 </head>
 <body>
@@ -343,6 +374,7 @@ button{font:inherit;cursor:pointer}
       <button role="tab" aria-selected="false" data-view="energy">Energy gap</button>
       <button role="tab" aria-selected="false" data-view="metal">Metal ratio</button>
       <button role="tab" aria-selected="false" data-view="agri">Agri gap</button>
+      <button role="tab" aria-selected="false" data-view="tsy">Treasury auctions</button>
     </div>
     <div class="right upd-box" id="updBox" hidden>
       <div class="upd-row">
@@ -950,6 +982,44 @@ button{font:inherit;cursor:pointer}
     <div id="aPanels"></div>
   </main>
 
+  <!-- TREASURY AUCTIONS -->
+  <main id="tsy" class="tau" hidden>
+    <section class="ledger">
+      <h2 class="lad-title">US Treasury auctions</h2>
+      <p class="r-sub" id="t-sub">Loading data…</p>
+      <div class="t-f">
+        <div class="t-row"><span class="t-l">Type</span><span id="t-types" class="t-row"></span></div>
+        <div class="t-row"><span class="t-l">Term</span><span id="t-terms" class="t-row"></span></div>
+        <div class="t-row"><span class="t-l">Status</span><span id="t-stats" class="t-row"></span></div>
+        <div class="t-row"><span class="t-l">Date</span>
+          <select id="t-df" aria-label="Date to filter on"><option value="auc">Auction date</option><option value="ann">Announced</option><option value="iss">Issue date</option><option value="mat">Mature date</option></select>
+          <label class="sm">from <input type="date" id="t-d0"></label>
+          <label class="sm">to <input type="date" id="t-d1"></label>
+          <span id="t-quick" class="t-row"></span>
+        </div>
+        <div class="t-row"><span class="t-l">Search</span><input type="search" id="t-q" placeholder="CUSIP or date, e.g. 2027-03"></div>
+      </div>
+      <div class="t-tiles">
+        <div><b id="t-n">0</b><span>rows shown</span></div>
+        <div><b id="t-na">0</b><span>auctioned</span></div>
+        <div><b id="t-nn">0</b><span>announced, not yet auctioned</span></div>
+        <div><b id="t-ne">0</b><span>estimated</span></div>
+      </div>
+      <h2 class="r-h" style="font-size:1.1rem;margin:6px 0 4px">Auction yield by term</h2>
+      <p class="sm" style="margin:0 0 6px">Bills: investment rate (bond-equivalent yield). Notes and bonds: high yield. Same basis, so short and long terms compare directly. TIPS, FRN and CMB are left out of the chart.</p>
+      <div class="t-chart"><canvas id="t-canvas" role="img" aria-label="Auction yield by term over time"></canvas></div>
+    </section>
+    <section class="ledger">
+      <div style="overflow-x:auto"><table>
+        <thead><tr id="t-head"></tr></thead>
+        <tbody id="t-body"></tbody>
+      </table></div>
+      <button class="ghost r-more" id="t-more" type="button" hidden>Show all</button>
+      <p class="t-foot"><b>Auctioned</b>: result published. <b>Announced</b>: Treasury announced it; auction not held yet. <b>Estimated</b>: worked out from the usual pattern (bills: weekly, moved past US holidays; notes and bonds: last year's date of the same term). Estimates have no CUSIP and are replaced when Treasury announces the real auction. High rate = bills' high discount rate. Yield = bills' investment rate, notes and bonds' high yield, FRNs' high discount margin. Source: TreasuryDirect auction data, downloaded on every data update.</p>
+    </section>
+  </main>
+
+
 </div>
 
 <script>
@@ -958,7 +1028,7 @@ button{font:inherit;cursor:pointer}
 const $ = id => document.getElementById(id);
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected", x===b));
-  ["rates","ladder","short","inv","gap","iratio","spx","ndx","energy","metal","agri"].forEach(v=>{ $(v).hidden = b.dataset.view!==v; });
+  ["rates","ladder","short","inv","gap","iratio","spx","ndx","energy","metal","agri","tsy"].forEach(v=>{ $(v).hidden = b.dataset.view!==v; });
 }));
 })();
 </script>
@@ -3184,6 +3254,181 @@ const bust = "?t=" + Date.now();
 Promise.all([fetch("data/rates.json" + bust).then(r => r.json()), fetch("data/rate_calendar.json" + bust).then(r => r.json())])
   .then(([r, c]) => { R = r; CAL = c; buildSora(); CUR.forEach(x => { DEC[x.k] = decisions(x.k); }); render(); })
   .catch(e => { $("r-sub").textContent = "Could not load the rate data (" + e.message + ")."; });
+})();
+</script>
+
+<script>
+// Treasury auctions tab: reads data/auctions.json (scripts/update_auctions.py, updated on every data run).
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const TYPES = ["Bill","Note","Bond","TIPS","FRN","CMB"], STATS = ["Auctioned","Announced","Estimated"];
+const COL = {"4-Week":"#8fb8de","6-Week":"#5b9bd5","8-Week":"#2f7fc1","13-Week":"#1b5e9e","17-Week":"#49a9a6","26-Week":"#2a8a86",
+  "52-Week":"#136a66","2-Year":"#e7b03b","3-Year":"#e08a2c","5-Year":"#d2622a","7-Year":"#b8432f","10-Year":"#8e2b3a",
+  "20-Year":"#7a3fa0","30-Year":"#4b2a7a"};
+// lighter versions of the dark colours, used in dark mode
+const COL_D = {"13-Week":"#4d8fd6","26-Week":"#3fb0aa","52-Week":"#2fa392","10-Year":"#d0566a","20-Year":"#a877d4","30-Year":"#8f73d6","7-Year":"#df6450"};
+const isDark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (t !== "light" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); };
+const colOf = t => (isDark() && COL_D[t]) || COL[t];
+const SK = "finmon-tsy-v1";
+let st = {types: TYPES.filter(t => t !== "CMB"), stats: STATS.slice(), terms: null, df: "auc", d0: "", d1: "", q: "", sort: "auc", asc: true, all: false};
+try{ const s = JSON.parse(localStorage.getItem(SK) || "{}"); Object.assign(st, s); }catch(e){}
+const save = () => { try{ localStorage.setItem(SK, JSON.stringify({types:st.types, stats:st.stats, terms:st.terms, sort:st.sort, asc:st.asc})); }catch(e){} };
+let D = null, chart = null;
+
+const termDays = t => { const m = /^(\d+)-(Day|Week|Year)/.exec(t || ""); return m ? +m[1] * ({Day:1, Week:7, Year:365})[m[2]] : 1e6; };
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const ms = d => Date.parse(d + "T00:00:00Z");
+const fd = t => { const d = new Date(t); return d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear(); };
+const localISO = (n=0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const css = v => getComputedStyle($("tsy")).getPropertyValue(v).trim() || "#888";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const p3 = v => v == null ? "—" : v.toFixed(3) + "%";
+const yieldOf = r => r.type === "Bill" || r.type === "CMB" ? r.inv : r.type === "FRN" ? null : r.yld;
+const secName = r => r.term + " " + r.type + (r.reopen && r.sterm && r.sterm !== r.term ? " (reopening, " + r.sterm + " left)" : r.reopen ? " (reopening)" : "");
+
+function allTerms(){
+  const set = new Set(D.rows.filter(r => st.types.includes(r.type)).map(r => r.term));
+  return [...set].sort((a,b) => termDays(a) - termDays(b));
+}
+
+function chips(el, items, on, label, color, click, bulk){
+  el.innerHTML = items.map(x => `<button type="button" class="chip" data-v="${esc(x)}" aria-pressed="${on.includes(x)}">${color && COL[x] ? `<i style="background:${colOf(x)}"></i>` : ""}${esc(label(x))}</button>`).join("")
+    + (bulk ? `<button type="button" class="chip bulk" data-all="1">Select all</button><button type="button" class="chip bulk" data-all="0">Unselect all</button>` : "");
+  el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => click(b.dataset.v, b.dataset.all)));
+}
+
+function controls(){
+  chips($("t-types"), TYPES, st.types, x => x === "CMB" ? "CMB (cash mgmt bill)" : x, false, (v, all) => {
+    st.types = all != null ? (all === "1" ? TYPES.slice() : []) : (st.types.includes(v) ? st.types.filter(x => x !== v) : TYPES.filter(x => x === v || st.types.includes(x)));
+    save(); render();
+  }, true);
+  const terms = allTerms();
+  if (!st.terms) st.terms = terms.filter(t => !/Day/.test(t));
+  chips($("t-terms"), terms, st.terms, x => x.replace("-Week","w").replace("-Year","y").replace("-Day","d"), true, (v, all) => {
+    st.terms = all != null ? (all === "1" ? allTerms() : []) : (st.terms.includes(v) ? st.terms.filter(x => x !== v) : st.terms.concat([v]));
+    save(); render();
+  }, true);
+  chips($("t-stats"), STATS, st.stats, x => x, false, (v, all) => {
+    st.stats = all != null ? (all === "1" ? STATS.slice() : []) : (st.stats.includes(v) ? st.stats.filter(x => x !== v) : STATS.filter(x => x === v || st.stats.includes(x)));
+    save(); render();
+  }, false);
+}
+
+function filtered(){
+  const q = st.q.toLowerCase();
+  return D.rows.filter(r => {
+    if (!st.types.includes(r.type) || !st.stats.includes(r.status)) return false;
+    if (r.type !== "CMB" && !st.terms.includes(r.term)) return false;
+    if (st.d0 || st.d1){ const v = r[st.df]; if (!v || (st.d0 && v < st.d0) || (st.d1 && v > st.d1)) return false; }
+    if (q && ((r.cusip||"") + " " + r.ann + " " + r.auc + " " + r.iss + " " + r.mat).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+
+const COLS = [["name","Security"],["cusip","CUSIP"],["ann","Announced"],["auc","Auction"],["iss","Issue"],["mat","Mature"],["rate","High rate","num"],["yield","Yield","num"],["cpn","Coupon","num"],["status","Status"]];
+function sortVal(r, k){
+  if (k === "name") return termDays(r.term) * 10 + TYPES.indexOf(r.type);
+  if (k === "yield") return yieldOf(r) ?? (r.type === "FRN" ? r.margin : null);
+  return r[k];
+}
+
+const endLabels = {
+  id: "tEnd",
+  afterDatasetsDraw(c){
+    const items = c.$tEnd || []; if (!items.length) return;
+    const {ctx, chartArea:a, scales:{y}} = c, gap = 14;
+    const L = items.map(o => ({...o, py: y.getPixelForValue(o.v)})).sort((p,q) => p.py - q.py);
+    for (let i = 1; i < L.length; i++) if (L[i].py - L[i-1].py < gap) L[i].py = L[i-1].py + gap;
+    for (let i = L.length-1; i >= 0; i--){ const lim = i === L.length-1 ? a.bottom + 6 : L[i+1].py - gap; if (L[i].py > lim) L[i].py = lim; }
+    ctx.save(); ctx.font = "600 11.5px 'Public Sans', sans-serif"; ctx.textBaseline = "middle";
+    L.forEach(o => { ctx.strokeStyle = o.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.right+4, o.py); ctx.lineTo(a.right+14, o.py); ctx.stroke();
+      ctx.fillStyle = css("--ink"); ctx.fillText(o.lab, a.right + 18, o.py); });
+    ctx.restore();
+  }
+};
+
+function drawChart(){
+  const t0 = ms(D.from), t1 = ms(localISO());
+  const ds = [], ends = [];
+  const terms = st.terms.filter(t => COL[t]).sort((a,b) => termDays(a) - termDays(b));
+  terms.forEach(term => {
+    const pts = D.rows.filter(r => r.term === term && (r.type === "Bill" || r.type === "Note" || r.type === "Bond") && r.status === "Auctioned" && yieldOf(r) != null && st.types.includes(r.type))
+      .sort((a,b) => a.auc < b.auc ? -1 : 1).map(r => ({x: ms(r.auc), y: yieldOf(r), r}));
+    if (!pts.length) return;
+    ds.push({label: term, data: pts, borderColor: colOf(term), backgroundColor: colOf(term), borderWidth: 2, pointRadius: 2.5, pointHoverRadius: 5, tension: 0});
+    const last = pts[pts.length-1];
+    ends.push({v: last.y, c: colOf(term), lab: term.replace("-Week"," wk").replace("-Year"," yr") + " " + last.y.toFixed(2) + "%"});
+  });
+  const muted = css("--muted"), line = css("--line");
+  const ticks = []; { const d = new Date(t0); for (let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1; ; m++){ if (m > 11){ m = 0; y++; } const t = Date.UTC(y, m, 1); if (t > t1) break; ticks.push(t); } }
+  if (chart){ chart.destroy(); chart = null; }
+  chart = new Chart($("t-canvas"), {
+    type: "line", data: {datasets: ds}, plugins: [endLabels],
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      layout: {padding: {right: 96, top: 6}},
+      interaction: {mode: "nearest", intersect: false},
+      plugins: {legend: {display: false}, tooltip: {callbacks: {
+        title: its => its.length ? fd(its[0].parsed.x) : "",
+        label: it => { const r = it.raw.r; return `${secName(r)}: ${it.parsed.y.toFixed(3)}%${r.type === "Bill" ? " (investment rate; high rate " + p3(r.rate) + ")" : ""}`; }}}},
+      scales: {
+        x: {type: "linear", min: t0, max: t1, grid: {color: line + "88"}, border: {color: line},
+            afterBuildTicks: a => { a.ticks = ticks.map(v => ({value: v})); },
+            ticks: {color: muted, maxRotation: 0, autoSkip: false, callback: v => { const d = new Date(v); return MON[d.getUTCMonth()] + (d.getUTCMonth() === 0 ? " " + d.getUTCFullYear() : ""); }}},
+        y: {grace: "5%", grid: {color: line + "88"}, border: {display: false}, ticks: {color: muted, callback: v => v.toFixed(2) + "%"},
+            title: {display: true, text: "Auction yield (%)", color: muted}}
+      }
+    }
+  });
+  chart.$tEnd = ends; chart.draw();
+}
+
+function table(rows){
+  $("t-head").innerHTML = COLS.map(c => `<th class="${c[2]||""}" data-k="${c[0]}" aria-sort="${st.sort===c[0] ? (st.asc ? "ascending" : "descending") : "none"}"><button type="button">${c[1]}</button></th>`).join("");
+  $("t-head").querySelectorAll("th").forEach(th => th.querySelector("button").addEventListener("click", () => {
+    const k = th.dataset.k; if (st.sort === k) st.asc = !st.asc; else { st.sort = k; st.asc = true; } save(); render(); }));
+  rows = rows.slice().sort((a,b) => { let x = sortVal(a, st.sort), y = sortVal(b, st.sort); if (x == null) x = ""; if (y == null) y = "";
+    const r = x < y ? -1 : x > y ? 1 : (a.auc < b.auc ? -1 : a.auc > b.auc ? 1 : termDays(a.term) - termDays(b.term)); return st.asc ? r : -r; });
+  const lim = st.all ? rows.length : 200;
+  $("t-more").hidden = rows.length <= 200; $("t-more").textContent = st.all ? "Show fewer" : `Show all ${rows.length} rows`;
+  $("t-body").innerHTML = rows.slice(0, lim).map(r => {
+    const y = r.type === "FRN" ? (r.margin == null ? "—" : r.margin.toFixed(3) + "% margin") : p3(yieldOf(r));
+    return `<tr class="${r.status === "Estimated" ? "est" : ""}"><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${colOf(r.term) || "var(--muted)"}"></span>${esc(secName(r))}</td>
+      <td class="mono">${esc(r.cusip || "to be set")}</td><td>${esc(r.ann || "—")}</td><td>${esc(r.auc)}</td><td>${esc(r.iss || "—")}</td><td>${esc(r.mat || "—")}</td>
+      <td class="num">${p3(r.rate)}</td><td class="num">${y}</td><td class="num">${r.cpn == null ? "—" : r.cpn.toFixed(3) + "%"}</td>
+      <td><span class="pill s-${esc(r.status)}">${esc(r.status)}</span></td></tr>`;
+  }).join("") || `<tr><td colspan="10" class="sm">No rows match the filters.</td></tr>`;
+}
+
+function render(){
+  if (!D) return;
+  controls();
+  const rows = filtered();
+  const c = {Auctioned:0, Announced:0, Estimated:0}; rows.forEach(r => c[r.status]++);
+  $("t-n").textContent = rows.length; $("t-na").textContent = c.Auctioned; $("t-nn").textContent = c.Announced; $("t-ne").textContent = c.Estimated;
+  drawChart(); table(rows);
+}
+
+// date controls
+const setRange = (a, b) => { st.d0 = a; st.d1 = b; $("t-d0").value = a; $("t-d1").value = b; render(); };
+$("t-quick").innerHTML = [["Last 30 days",-30,0],["Next 7 days",0,7],["Next 30 days",0,30],["Next 90 days",0,90]].map(x => `<button type="button" class="chip" data-a="${x[1]}" data-b="${x[2]}">${x[0]}</button>`).join("")
+  + `<button type="button" class="chip bulk" data-clear="1">Clear dates</button>`;
+$("t-quick").querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.dataset.clear ? setRange("", "") : setRange(localISO(+b.dataset.a), localISO(+b.dataset.b))));
+$("t-df").addEventListener("change", e => { st.df = e.target.value; render(); });
+$("t-d0").addEventListener("input", e => { st.d0 = e.target.value; render(); });
+$("t-d1").addEventListener("input", e => { st.d1 = e.target.value; render(); });
+$("t-q").addEventListener("input", e => { st.q = e.target.value.trim(); render(); });
+$("t-more").addEventListener("click", () => { st.all = !st.all; render(); });
+document.querySelectorAll('.tabs button[data-view="tsy"]').forEach(b => b.addEventListener("click", () => requestAnimationFrame(render)));
+if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!$("tsy").hidden) render(); });
+
+fetch("data/auctions.json?t=" + Date.now()).then(r => r.json()).then(d => {
+  D = d;
+  const g = d.generated ? fd(Date.parse(d.generated)) : "—";
+  $("t-sub").textContent = `Bills, notes, bonds, TIPS and FRNs: every auction of the past 6 months (from ${fd(ms(d.from))}), the announced ones, and estimates to ${fd(ms(d.to))}. Data downloaded ${g}.`;
+  if (!$("tsy").hidden) render(); else controls();
+}).catch(e => { $("t-sub").textContent = "Could not load the auction data (" + e.message + ")."; });
 })();
 </script>
 

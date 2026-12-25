@@ -138,16 +138,26 @@ def norm(rec):
 
 
 def from_treasurydirect():
-    """TreasuryDirect's 'auctioned' list per security type (Treasury caps each at 250 rows, newest first), plus the
-    'announced' list. (The 'search' service ignored its date range in Dec 2026 and returned all 10,000+ rows.)"""
+    """TreasuryDirect's full auction history ('search', about 10,000 rows, newest kept), plus the 'announced' list.
+    Notes from Dec 2026: 'search' ignores date filters and returns everything, so the script filters by date
+    itself; 'auctioned' only lists securities not yet matured, so it is used only if 'search' fails."""
     base = "https://www.treasurydirect.gov/TA_WS/securities/"
     rows, errs = [], []
-    for t, days in (("Bill", 200), ("CMB", 200), ("Note", 560), ("Bond", 560), ("TIPS", 560), ("FRN", 560)):
-        try:
-            got = get_json(base + f"auctioned?format=json&type={t}&days={days}")
-            rows += got if isinstance(got, list) else []
-        except Exception as e:  # noqa: BLE001
-            errs.append(f"auctioned {t}: {e}")
+    try:
+        got = get_json(base + "search?format=json", timeout=180)
+        got = got if isinstance(got, list) else []
+        lo = FETCH_FROM.isoformat()
+        rows += [r for r in got if isinstance(r, dict)
+                 and (d10(pick(r, "auctionDate", "competitiveAuctionCloseDate")) or "") >= lo]
+    except Exception as e:  # noqa: BLE001
+        errs.append(f"search: {e}")
+    if not rows:
+        for t, days in (("Bill", 200), ("CMB", 200), ("Note", 560), ("Bond", 560), ("TIPS", 560), ("FRN", 560)):
+            try:
+                got = get_json(base + f"auctioned?format=json&type={t}&days={days}")
+                rows += got if isinstance(got, list) else []
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"auctioned {t}: {e}")
     try:
         got = get_json(base + "announced?format=json&days=30")
         rows += got if isinstance(got, list) else []

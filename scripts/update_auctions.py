@@ -115,14 +115,16 @@ def norm(rec):
         "sterm": (pick(rec, "securityTerm", "security_term") or term).strip(),
         "cusip": pick(rec, "cusip"),
         "ann": d10(pick(rec, "announcementDate", "announcemt_date", "announcement_date")),
-        "auc": d10(pick(rec, "auctionDate", "auction_date")),
+        "auc": d10(pick(rec, "auctionDate", "competitiveAuctionCloseDate", "auction_date")),
         "iss": d10(pick(rec, "issueDate", "issue_date")),
         "mat": d10(pick(rec, "maturityDate", "maturity_date")),
-        "rate": num(pick(rec, "highDiscountRate", "high_discnt_rate", "high_discount_rate")),
-        "inv": num(pick(rec, "highInvestmentRate", "high_investment_rate")),
-        "yld": num(pick(rec, "highYield", "high_yield")),
-        "cpn": num(pick(rec, "interestRate", "int_rate", "interest_rate")),
-        "margin": num(pick(rec, "highDiscountMargin", "high_discnt_margin", "high_discount_margin")),
+        "rate": num(pick(rec, "highDiscountRate", "high_discnt_rate", "high_discount_rate")
+                    or (pick(rec, "highRate") if t in ("Bill", "CMB") else None)),
+        "inv": num(pick(rec, "highInvestmentRate", "investmentRate", "high_investment_rate")),
+        "yld": num(pick(rec, "highYield", "high_yield")
+                   or (pick(rec, "highRate") if t not in ("Bill", "CMB", "FRN") else None)),
+        "cpn": num(pick(rec, "interestRate", "couponRate", "int_rate", "interest_rate")),
+        "margin": num(pick(rec, "highDiscountMargin", "highMargin", "high_discnt_margin", "high_discount_margin")),
         "reopen": yes(pick(rec, "reopening", "reopening_ind")),
     }
     if not row["auc"]:
